@@ -290,9 +290,6 @@ class OrderController extends Exomere
         $card_payment = 0;
         $account_payment = 0;
 
-        // $phone = str_replace('-','',$request->user_phone);
-        $phone =  preg_replace("/\s+/", "", str_replace('-','',$ex_member->phone));
-    
         $total_pv = 0;
         $total_amount = 0;
         
@@ -440,7 +437,7 @@ class OrderController extends Exomere
             $card = $payment->authorize($request->payment_token ?? '', 0, $ex_member->id, [
                 'product' => $item_array[0]['pd_name'].' 외 '.(count($item_array) - 1),
                 'name' => $request->card_name ?? '',
-                'phone' => $phone,
+                'phone' => $request->filled('user_phone') ? $request->input('user_phone') : ($ex_member->phone ?? ''),
                 'amount' => $request->total_price,
                 'number' => $request->card_number ?? '',
                 'installment' => $request->card_installment ?? '0',

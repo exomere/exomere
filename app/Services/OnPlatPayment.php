@@ -28,7 +28,7 @@ final class OnPlatPayment
         }
         $amount = str_replace(',', '', $data['amount']);
         $number = preg_replace('/[\s-]/', '', $data['number']);
-        $phone = preg_replace('/[\s-]/', '', $data['phone']);
+        $phone = preg_replace('/[\s-]/u', '', $data['phone']);
         $dob = str_replace('-', '', $data['dob']);
         $ip = request()->ip();
         if (! preg_match('/^[a-f0-9]{32}$/D', $token)) {
@@ -59,7 +59,7 @@ final class OnPlatPayment
             return ['error' => '카드 소유자 이름을 확인해 주세요.'];
         }
         if (! ctype_digit($phone)) {
-            return ['error' => '결제자 전화번호를 확인해 주세요. 쇼핑몰에서는 회원정보에 등록된 번호를 사용합니다.'];
+            return ['error' => '주문서의 전화번호를 확인해 주세요. 숫자, 공백, 하이픈만 입력할 수 있습니다.'];
         }
         if (! trim($data['product']) || ! $ip) {
             return ['error' => '주문 정보를 확인할 수 없습니다. 고객센터에 문의해 주세요.'];

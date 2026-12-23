@@ -120,17 +120,23 @@ class OnPlatPaymentTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public static function storefrontAmounts(): array
+    public static function storefrontOrders(): array
     {
-        return [[11000, 15000], [500, 4500]];
+        return [
+            'different checkout number' => [500, 4500, '010-0000-1234', '010 1234-5678', '01012345678'],
+            'missing member number' => [500, 4500, null, '010-1234-5678', '01012345678'],
+            'blank checkout number' => [500, 4500, '010 0000-1234', '   ', '01000001234'],
+            'missing checkout number' => [11000, 15000, '01000001234', null, '01000001234'],
+        ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('storefrontAmounts')]
-    public function test_storefront_checks_total_and_saves_only_masked_payment(int $price, int $total): void
-    {
+    #[\PHPUnit\Framework\Attributes\DataProvider('storefrontOrders')]
+    public function test_storefront_checks_total_and_saves_only_masked_payment(
+        int $price, int $total, ?string $memberPhone, ?string $checkoutPhone, string $expectedPhone
+    ): void {
         app()->setLocale('ko');
         DB::statement('CREATE TABLE ex_members (id INTEGER, phone TEXT, member_position TEXT, name TEXT, member_id TEXT)');
-        DB::statement("INSERT INTO ex_members VALUES (7, '01000001234', '회원', 'Test', 'member')");
+        DB::statement("INSERT INTO ex_members VALUES (7, ?, '회원', 'Test', 'member')", [$memberPhone]);
         DB::statement('CREATE TABLE ex_items (id INTEGER, name TEXT, mem_price INTEGER)');
         DB::statement("INSERT INTO ex_items VALUES (1, 'Product', $price)");
         DB::statement('CREATE TABLE ex_cart (member_seq INTEGER, pd_seq INTEGER)');
@@ -161,7 +167,14 @@ class OnPlatPaymentTest extends TestCase
         $this->assertStringNotContainsString('1,000원', $failure->getData()['msg']);
         Http::assertNothingSent();
         $this->assertDatabaseCount('onplat_payments', 0);
-        request()->merge(['card_month' => '3']);
+        request()->merge(['card_month' => '3', 'user_phone' => $memberPhone === null ? '' : 'invalid']);
+        $failure = $controller->doPayment(request());
+        $this->assertSame('pages.mypage.order_fail', $failure->name());
+        $this->assertStringContainsString('전화번호', $failure->getData()['msg']);
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('onplat_payments', 0);
+
+        request()->merge(['user_phone' => $checkoutPhone]);
         $response = $controller->doPayment(request());
         $this->assertSame(route('user.order_complete'), $response->getTargetUrl());
         $this->assertDatabaseHas('onplat_payments', ['order_id' => 1, 'amount' => $total]);
@@ -169,7 +182,9 @@ class OnPlatPaymentTest extends TestCase
         $card = json_decode(DB::table('ex_orders')->value('card_info'), true)[0];
         $this->assertSame('****-****-****-1111', $card['card_number']);
         $this->assertArrayNotHasKey('card_password', $card);
-        Http::assertSent(fn ($request) => $request['expiry'] === '2903' && $request['amount'] === $total);
+        Http::assertSent(fn ($request) => $request['expiry'] === '2903' && $request['amount'] === $total
+            && $request['customer']['phoneNo'] === $expectedPhone);
+        $this->assertSame($memberPhone, DB::table('ex_members')->where('id', 7)->value('phone'));
     }
 
     public function test_erp_warns_about_prior_approval_on_partial_failure(): void
