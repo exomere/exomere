@@ -31,15 +31,38 @@ final class OnPlatPayment
         $phone = preg_replace('/[\s-]/', '', $data['phone']);
         $dob = str_replace('-', '', $data['dob']);
         $ip = request()->ip();
-        if (! preg_match('/^[a-f0-9]{32}$/D', $token)
-            || ! ctype_digit($amount) || (int) $amount < 1000 || (string) (int) $amount !== $amount
-            || ! preg_match('/^\d{12,19}$/D', $number)
-            || ! preg_match('/^\d{2}(0[1-9]|1[0-2])$/D', $data['expiry'])
-            || ! preg_match('/^(\d{6}|\d{10})$/D', $dob)
-            || ((strlen($dob) === 6 || $data['pin'] !== '') && ! preg_match('/^\d{2}$/D', $data['pin']))
-            || ! preg_match('/^\d{1,2}$/D', $data['installment'])
-            || ! trim($data['name']) || ! ctype_digit($phone) || ! trim($data['product']) || ! $ip) {
-            return ['error' => '카드 정보와 결제 금액(최소 1,000원)을 확인해 주세요.'];
+        if (! preg_match('/^[a-f0-9]{32}$/D', $token)) {
+            return ['error' => '주문서 정보가 유효하지 않습니다. 주문서를 새로 열어 주세요.'];
+        }
+        if (! ctype_digit($amount) || (string) (int) $amount !== $amount) {
+            return ['error' => '결제 금액의 형식을 확인해 주세요.'];
+        }
+        if ((int) $amount < 1000) {
+            return ['error' => '카드 결제는 1,000원 이상부터 가능합니다.'];
+        }
+        if (! preg_match('/^\d{12,19}$/D', $number)) {
+            return ['error' => '카드번호를 확인해 주세요.'];
+        }
+        if (! preg_match('/^\d{2}(0[1-9]|1[0-2])$/D', $data['expiry'])) {
+            return ['error' => '카드 유효기간의 월과 연도를 확인해 주세요.'];
+        }
+        if (! preg_match('/^(\d{6}|\d{10})$/D', $dob)) {
+            return ['error' => '생년월일 6자리(YYMMDD) 또는 사업자등록번호 10자리를 확인해 주세요.'];
+        }
+        if ((strlen($dob) === 6 || $data['pin'] !== '') && ! preg_match('/^\d{2}$/D', $data['pin'])) {
+            return ['error' => '카드 비밀번호 앞 두 자리를 확인해 주세요.'];
+        }
+        if (! preg_match('/^\d{1,2}$/D', $data['installment'])) {
+            return ['error' => '할부 개월 수를 확인해 주세요.'];
+        }
+        if (! trim($data['name'])) {
+            return ['error' => '카드 소유자 이름을 확인해 주세요.'];
+        }
+        if (! ctype_digit($phone)) {
+            return ['error' => '결제자 전화번호를 확인해 주세요. 쇼핑몰에서는 회원정보에 등록된 번호를 사용합니다.'];
+        }
+        if (! trim($data['product']) || ! $ip) {
+            return ['error' => '주문 정보를 확인할 수 없습니다. 고객센터에 문의해 주세요.'];
         }
 
         // The same form submission must reserve the same ID, including each split payment.

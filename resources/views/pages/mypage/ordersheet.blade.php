@@ -343,7 +343,7 @@ $activeHeader = true;
                                             </div>
                                             <div>
                                                 <label class="required"
-                                                       for="card_password">{{ __('common.checkout_card_birth') }}</label>
+                                                       for="user_brith">{{ __('common.checkout_card_birth') }}</label>
                                                 <input type="text"
                                                        class="w-full mb-1 bg-transparent placeholder:text-slate-400 text-slate-700 text-sm border border-slate-200 rounded-md pl-3 pr-28 py-2 transition duration-300 ease focus:outline-none focus:border-slate-400 hover:border-slate-300 shadow-sm focus:shadow"
                                                        placeholder="{{ __('messages.checkout_card_birth_holder') }}"
@@ -375,7 +375,7 @@ $activeHeader = true;
                                                    
                                                         <select
                                                             class="basis-1/2 mb-1 bg-transparent placeholder:text-slate-400 text-slate-700 text-sm border border-slate-200 rounded-md px-3 py-2 transition duration-300 ease focus:outline-none focus:border-slate-400 hover:border-slate-300 shadow-sm focus:shadow"
-                                                            name="card_month">
+                                                            name="card_month" id="card_month">
                                                             <option value="">{{__('common.month')}}</option>
                                                             @for ($i = 1; $i < 13; $i++)
                                                                 <option value="{{$i}}">{{$i}}</option>
@@ -486,13 +486,17 @@ $activeHeader = true;
                         {id: "#card_password"},
                         {id: "#user_brith"},
                         {id: "#card_installment"},
+                        {id: "#card_month"},
                         {id: "#card_year"}
                     ];
 
                     for (const field of cardFields) {
-                        const input = $(field.id).val();
+                        const input = $(field.id).val()?.trim();
                         if (!input) {
-                            alert('{{ __('messages.checkout_error_alert') }}');
+                            const label = field.id === "#card_month" || field.id === "#card_year"
+                                ? "{{ __('common.checkout_card_expiration') }}"
+                                : $('label[for="' + field.id.slice(1) + '"]').first().text().trim();
+                            alert(label + " · {{ __('messages.checkout_error_alert') }}");
                             $(field.id).focus();
                             return false;
                         }

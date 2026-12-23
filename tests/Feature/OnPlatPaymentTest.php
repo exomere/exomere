@@ -105,13 +105,34 @@ class OnPlatPaymentTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_storefront_checks_total_and_saves_only_masked_payment(): void
+    public function test_minimum_message_only_for_amounts_below_minimum(): void
+    {
+        Http::fake(fn ($request) => $this->approved($request, ['amount' => 1000]));
+        $service = new OnPlatPayment;
+        $error = $service->authorize(self::TOKEN, 0, 7, ['amount' => '999'] + self::CARD);
+        $this->assertStringContainsString('1,000원', $error['error']);
+        foreach (['dob' => '123', 'number' => '12', 'pin' => '9', 'phone' => '', 'name' => '', 'installment' => 'x'] as $field => $invalid) {
+            $error = $service->authorize(self::TOKEN, 0, 7, ['amount' => '4,500', $field => $invalid] + self::CARD);
+            $this->assertStringNotContainsString('1,000원', $error['error']);
+        }
+        Http::assertNothingSent();
+        $this->assertArrayHasKey('track_id', $service->authorize(self::TOKEN, 0, 7, ['amount' => '1000'] + self::CARD));
+        Http::assertSentCount(1);
+    }
+
+    public static function storefrontAmounts(): array
+    {
+        return [[11000, 15000], [500, 4500]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('storefrontAmounts')]
+    public function test_storefront_checks_total_and_saves_only_masked_payment(int $price, int $total): void
     {
         app()->setLocale('ko');
         DB::statement('CREATE TABLE ex_members (id INTEGER, phone TEXT, member_position TEXT, name TEXT, member_id TEXT)');
         DB::statement("INSERT INTO ex_members VALUES (7, '01000001234', '회원', 'Test', 'member')");
         DB::statement('CREATE TABLE ex_items (id INTEGER, name TEXT, mem_price INTEGER)');
-        DB::statement("INSERT INTO ex_items VALUES (1, 'Product', 11000)");
+        DB::statement("INSERT INTO ex_items VALUES (1, 'Product', $price)");
         DB::statement('CREATE TABLE ex_cart (member_seq INTEGER, pd_seq INTEGER)');
         DB::statement('INSERT INTO ex_cart VALUES (7, 1)');
         DB::statement('CREATE TABLE ex_center (id INTEGER)');
@@ -121,7 +142,7 @@ class OnPlatPaymentTest extends TestCase
             total_amount, total_pv, remaining_amount, payment_amount, delivery_amount, point_payment,
             card_payment, account_payment, is_approval, item_info, card_info, account_info, order_date,
             site_code, reg_name, created_at, updated_at)');
-        Http::fake(fn ($request) => $this->approved($request));
+        Http::fake(fn ($request) => $this->approved($request, ['amount' => $total]));
         session(['member_seq' => 7]);
         request()->setLaravelSession(session()->driver());
         request()->merge([
@@ -133,15 +154,22 @@ class OnPlatPaymentTest extends TestCase
         $this->assertSame('pages.mypage.order_fail', $controller->doPayment(request())->name());
         Http::assertNothingSent();
         $this->assertDatabaseCount('ex_cart', 1);
-        request()->merge(['total_price' => '15000']);
+        request()->merge(['total_price' => (string) $total, 'card_month' => null]);
+        $failure = $controller->doPayment(request());
+        $this->assertSame('pages.mypage.order_fail', $failure->name());
+        $this->assertStringContainsString('유효기간', $failure->getData()['msg']);
+        $this->assertStringNotContainsString('1,000원', $failure->getData()['msg']);
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('onplat_payments', 0);
+        request()->merge(['card_month' => '3']);
         $response = $controller->doPayment(request());
         $this->assertSame(route('user.order_complete'), $response->getTargetUrl());
-        $this->assertDatabaseHas('onplat_payments', ['order_id' => 1, 'amount' => 15000]);
+        $this->assertDatabaseHas('onplat_payments', ['order_id' => 1, 'amount' => $total]);
         $this->assertDatabaseCount('ex_cart', 0);
         $card = json_decode(DB::table('ex_orders')->value('card_info'), true)[0];
         $this->assertSame('****-****-****-1111', $card['card_number']);
         $this->assertArrayNotHasKey('card_password', $card);
-        Http::assertSent(fn ($request) => $request['expiry'] === '2903');
+        Http::assertSent(fn ($request) => $request['expiry'] === '2903' && $request['amount'] === $total);
     }
 
     public function test_erp_warns_about_prior_approval_on_partial_failure(): void
