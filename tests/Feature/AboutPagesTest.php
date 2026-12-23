@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ExMember;
 use App\Services\AboutPages;
+use Database\Seeders\AboutPagesSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -48,6 +49,28 @@ class AboutPagesTest extends TestCase
         }
 
         return $form;
+    }
+
+    public function test_import_preserves_legacy_content_and_skips_saved_translations(): void
+    {
+        $this->seed(AboutPagesSeeder::class);
+        $this->assertDatabaseCount('about_pages', 28);
+        $pages = app(AboutPages::class);
+        foreach (AboutPages::LANGUAGES as $locale => $name) {
+            $this->assertSame(__('messages.about_content', [], $locale), $pages->read('about', $locale)['content']['description']);
+            $this->assertSame('더보기', $pages->read('history', $locale)['content']['more']);
+            $this->assertSame('', $pages->read('technology', $locale)['content']['rows'][0]['title_sub']);
+            $this->assertSame('Seoul101', $pages->read('branch', $locale)['content']['rows'][8]['address']);
+        }
+        $this->loginAs();
+        $form = $this->form('about', 'en');
+        $form['fields']['title'] = 'Edited after import';
+        $this->post(self::URL.'/about/en', $form)->assertSessionHasNoErrors();
+        DB::table('about_pages')->where(['page' => 'history', 'locale' => 'jp'])->delete();
+        $this->seed(AboutPagesSeeder::class);
+        $this->assertDatabaseCount('about_pages', 28);
+        $this->assertSame('Edited after import', $pages->read('about', 'en')['content']['title']);
+        $this->assertSame(2, $pages->read('about', 'en')['version']);
     }
 
     public function test_access_requires_the_exact_authenticated_account(): void

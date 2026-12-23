@@ -13,7 +13,9 @@ ERP에서 로그인 ID가 정확히 `oley`인 계정만 메뉴와 편집·저장
 
 ## 배포
 
-기존 번역과 설정은 최초 저장 전까지 기본 콘텐츠로 사용한다. 신규 테이블은 페이지와 언어 조합별로 저장한다. 결제 변경과 독립적으로 배포할 수 있다.
+AboutPagesSeeder는 기존 화면의 7개 페이지와 4개 언어를 about_pages에 28건으로 저장한다. 이미 저장된 조합은 건너뛰므로 재실행해도 편집한 내용은 유지된다. 연혁 버튼과 특허 제목은 기존 화면의 표시 방식을 따르며, 이미지와 PDF는 원래 경로를 사용한다.
+
+기존 지점은 이관 시점의 지점명과 표시 주소를 각 언어에 저장한다. 이후 ERP의 명칭·주소 변경을 자동으로 따라가려면 해당 언어의 표시명·표시 주소를 비운다. 활성 여부와 신규 지점은 기존 ERP에 연동된다.
 
 - 신규 페이지 코드를 활성화하기 전에 다음 마이그레이션을 적용한다.
 - public/storage가 storage/app/public을 가리키는지, 웹 프로세스가 해당 저장소에 쓸 수 있는지 확인한다. 링크가 없을 때만 php artisan storage:link를 실행한다.
@@ -21,6 +23,7 @@ ERP에서 로그인 ID가 정확히 `oley`인 계정만 메뉴와 편집·저장
 
 ```sh
 php artisan migrate --path=database/migrations/2026_12_23_000002_create_about_pages_table.php --force
+php artisan db:seed --class=AboutPagesSeeder --force
 php artisan route:clear
 php artisan view:clear
 ```
