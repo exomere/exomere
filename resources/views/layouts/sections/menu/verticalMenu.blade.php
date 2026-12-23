@@ -17,6 +17,13 @@
     <div class="menu-inner-shadow"></div>
 
     <ul class="menu-inner py-1">
+        @can('manage-about')
+            <li class="menu-item {{ request()->routeIs('erp.about.*') ? 'active' : '' }}">
+                <a class="menu-link" href="{{ route('erp.about.edit') }}">
+                    <i class="menu-icon tf-icons bx bx-edit"></i><div>ABOUT US 관리</div>
+                </a>
+            </li>
+        @endcan
         @foreach ($menuData[0]['menu'] as $menu)
             <?php $menu = (object) $menu?>
          

@@ -15,6 +15,8 @@ use App\Http\Controllers\Admin\NoticeController;
 use App\Http\Controllers\Admin\OrganizationController;
 use App\Http\Controllers\Admin\CommissionController;
 use App\Http\Controllers\FO\AboutController;
+use App\Http\Controllers\Admin\AboutPageController;
+use App\Services\AboutPages;
 use App\Http\Controllers\FO\AjaxController;
 use App\Http\Controllers\FO\CommunityController;
 use App\Http\Controllers\FO\NewsVideoController;
@@ -110,27 +112,8 @@ Route::prefix('/products')->group(function () {
     Route::post('/cart/delete-selected', [ProductController::class, 'cartDeleteSelected']);//장바구니 선택삭제
 
 });
-Route::prefix('/about')->group(function () {
-    Route::get('/', function () {
-        return view('pages.about.about');
-    });
-    Route::get('/philosophy', function () {
-        return view('pages.about.philosophy');
-    });
-    Route::get('history', function () {
-        return view('pages.about.history');
-    });
-    Route::get('cibi', function () {
-        return view('pages.about.cibi');
-    });
-    Route::get('core', function () {
-        return view('pages.about.core');
-    });
-    Route::get('technology', function () {
-        return view('pages.about.technology');
-    });
-    Route::get('branch', [AboutController::class, 'branch']);
-});
+Route::get('/about/{page?}', [AboutController::class, 'show'])
+    ->whereIn('page', array_keys(AboutPages::PAGES))->name('about.show');
 
 Route::prefix('/community/review')->group(function () {
     Route::get('/', [CommunityController::class, 'reviews'])->name('reviews');
@@ -252,6 +235,16 @@ Route::group(['middleware' => 'auth'], function () {
         });
 
         Route::prefix('/erp')->group(function () {
+            Route::middleware('can:manage-about')->prefix('about')->group(function () {
+                Route::get('/{page?}/{locale?}', [AboutPageController::class, 'edit'])
+                    ->whereIn('page', array_keys(AboutPages::PAGES))->whereIn('locale', array_keys(AboutPages::LANGUAGES))
+                    ->name('erp.about.edit');
+                Route::post('/{page}/{locale}', [AboutPageController::class, 'save'])
+                    ->whereIn('page', array_keys(AboutPages::PAGES))->whereIn('locale', array_keys(AboutPages::LANGUAGES))
+                    ->name('erp.about.save');
+            });
+
+
             // 회원관리 member
             Route::prefix('/member')->group(function () {
                 // ㄴ 회원목록/등록

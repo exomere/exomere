@@ -4,12 +4,12 @@ $visualFullWidthLayout = true;
 
 ?>
 @extends('pages.layouts.subLayout')
-@section('title', __('gnb.cibi'))
+@section('title', $about['title'])
 
 @section('id', 'cibi')
-@section('visual_title',  __('gnb.cibi') )
-@section('visual_sub_title', __('gnb.cibi_title'))
-@section('visual_background', 'https://cdn.pixabay.com/photo/2020/03/29/19/20/theatre-4981936_1280.jpg')
+@section('visual_title', $about['title'])
+@section('visual_sub_title', $about['subtitle'])
+@section('visual_background', asset($about['background']))
 
 @section('page-style')
 @endsection
@@ -33,15 +33,14 @@ $visualFullWidthLayout = true;
     <div class="pt-20 px-4 lg:px-44 pb-32 lg:pb-40">
         <div class="flex flex-col gap-y-12 items-center justify-center md:text-lg">
             <div class="w-full">
-                <h2 class="text-2xl font-semibold mb-7 text-left" data-aos="fade-up">Signature
-                    System</h2>
+                <h2 class="text-2xl font-semibold mb-7 text-left" data-aos="fade-up">{{ $about['signature'] }}</h2>
                 <div class="grid lg:grid-cols-2 gap-4">
                     <div
                         class="bg-white padding border border-solid border-slate-200 flex flex-col items-center"
                         data-aos="fade-up"
                         data-aos-delay="300">
                         <div class="flex flex-col h-32 items-center justify-center">
-                            <img src="{{asset('img/logo.svg')}}" alt=""
+                            <img src="{{asset($about['logo'])}}" alt=""
                                  class=" h-full object-cover ">
                         </div>
                     </div>
@@ -51,7 +50,7 @@ $visualFullWidthLayout = true;
                         data-aos="fade-up"
                         data-aos-delay="400">
                         <div class="flex flex-col w-56 h-32 items-center justify-center">
-                            <img src="{{asset('img/logo_horizontal.png')}}" alt=""
+                            <img src="{{asset($about['horizontal'])}}" alt=""
                                  class="w-full object-cover ">
                         </div>
                     </div>
@@ -60,15 +59,15 @@ $visualFullWidthLayout = true;
                     <p class="break-keep tracking-tight leading-loose"
                        data-aos="fade-up"
                        data-aos-delay="300">
-                        {!! nl2br(__('messages.cibi_content')) !!}
+                        {!! nl2br(e($about['description'])) !!}
                     </p>
                     <a
                         class="inline-flex items-center gap-x-1 mt-3 px-10 h-12 text-sm border border-solid border-slate-200 rounded-full"
                         data-aos="fade-up"
                         data-aos-delay="300"
-                        href="{{ asset('uploads/EXOMERE_CIBI_LOGO.pdf') }}"
+                        href="{{ asset($about['pdf']) }}"
                         download="EXOMERE_CIBI_LOGO.pdf"
-                    >{{ __('common.download') }}
+                    >{{ $about['download'] }}
                         <svg class="w-6 h-6" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"
                              width="14" height="14" fill="none" viewBox="0 0 24 24">
                             <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
@@ -79,14 +78,14 @@ $visualFullWidthLayout = true;
                 </div>
             </div>
             <div class="w-full">
-                <h2 class="text-2xl font-semibold mb-7 text-left" data-aos="fade-up">Color System</h2>
+                <h2 class="text-2xl font-semibold mb-7 text-left" data-aos="fade-up">{{ $about['colors'] }}</h2>
                 <div class="flex flex-col">
-                    <div class="w-full h-20 mb-7 bg-exomere" data-aos="fade-up"></div>
+                    <div class="w-full h-20 mb-7 " style="background-color: {{ $about['color'] }}" data-aos="fade-up"></div>
                     <ul class="leading-loose" data-aos="fade-up">
-                        <li><span class="inline-block min-w-32 font-bold ">PANTONE</span> 2026C</li>
-                        <li><span class="inline-block min-w-32 font-bold ">CMYK</span> C18 M78 Y83 K0
+                        <li><span class="inline-block min-w-32 font-bold ">PANTONE</span> {{ $about['pantone'] }}</li>
+                        <li><span class="inline-block min-w-32 font-bold ">CMYK</span> {{ $about['cmyk'] }}
                         </li>
-                        <li><span class="inline-block min-w-32 font-bold ">RGB</span> R207 G87 B51</li>
+                        <li><span class="inline-block min-w-32 font-bold ">RGB</span> {{ $about['rgb'] }}</li>
                     </ul>
 
                 </div>
@@ -95,30 +94,30 @@ $visualFullWidthLayout = true;
                 <div class="flex flex-wrap justify-between items-center gap-x-1">
                     <div>
                         <h2 class="text-lg font-semibold mb-4"
-                            data-aos="fade-up">{{ __('messages.cibi_brightness') }}</h2>
+                            data-aos="fade-up">{{ $about['brightness'] }}</h2>
                         <div class="color__system brightness mb-10"
                              data-aos="fade-up"
                              data-aos-delay="100">
-                            <img src="{{asset('assets/img/elements/color_system_brightness.png')}}"
+                            <img src="{{asset($about['brightnessImage'])}}"
                                  alt="">
                         </div>
 
                         <h2 class="text-lg font-semibold mb-4"
-                            data-aos="fade-up">{{ __('messages.cibi_saturation') }} </h2>
+                            data-aos="fade-up">{{ $about['saturation'] }} </h2>
                         <div class="color__system saturation mb-10"
                              data-aos="fade-up"
                              data-aos-delay="100">
-                            <img src="{{asset('assets/img/elements/color_system_saturation.png')}}"
+                            <img src="{{asset($about['saturationImage'])}}"
                                  alt="">
                         </div>
                     </div>
                     <div>
                         <h2 class="text-lg font-semibold mb-4"
-                            data-aos="fade-up">{{ __('messages.cibi_background') }}</h2>
+                            data-aos="fade-up">{{ $about['contrast'] }}</h2>
                         <div class="color__system black mb-10"
                              data-aos="fade-up"
                              data-aos-delay="100">
-                            <img src="{{asset('assets/img/elements/color_system_black.png')}}" alt="">
+                            <img src="{{asset($about['contrastImage'])}}" alt="">
                         </div>
                     </div>
                 </div>

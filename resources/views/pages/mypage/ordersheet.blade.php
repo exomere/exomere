@@ -19,6 +19,7 @@ $activeHeader = true;
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <form id='paymentForm' action="/mypage/doPayment" method="POST">
                 @csrf
+    <input type="hidden" name="payment_token" value="{{ bin2hex(random_bytes(16)) }}">
                 <div class="grid grid-cols-12 min-h-screen rounded-sm">
                     <div class="col-span-12 lg:col-span-8 p-4">
                         <h6 class="text-3xl font-semibold text-head">{{ __('common.checkout_fill') }}</h6>
@@ -332,7 +333,7 @@ $activeHeader = true;
                                             <div>
                                                 <label class="required"
                                                        for="card_password">{{ __('common.checkout_card_pw') }}</label>
-                                                <input type="text"
+                                                <input type="password"
                                                        class="w-full mb-1 bg-transparent placeholder:text-slate-400 text-slate-700 text-sm border border-slate-200 rounded-md pl-3 pr-28 py-2 transition duration-300 ease focus:outline-none focus:border-slate-400 hover:border-slate-300 shadow-sm focus:shadow"
                                                        placeholder="{{ __('messages.checkout_card_pw_holder') }}"
                                                        maxlength="2"

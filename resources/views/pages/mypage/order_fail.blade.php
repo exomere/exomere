@@ -19,12 +19,12 @@ $activeHeader = true;
             <div class="bg-gray-100 p-6 rounded-lg shadow-md w-full max-w-md mx-auto ">
                 <h2 class="text-3xl font-bold text-center mb-4">{{ __('gnb.order_fail') }}</h2>
 
-                    <p class="text-lg text-center text-gray-600 mb-4">카드결제를 실패 했습니다.</p>
+                    <p class="text-lg text-center text-gray-600 mb-4">주문을 완료하지 못했습니다.</p>
 
                     <div class="bg-white p-4 rounded-lg mb-4 shadow">
                         <h3 class="font-semibold text-lg mb-2">카드 결제</h3>
                         <div class="text-gray-700">
-                            <p class="mb-1">실패 사유: {{$msg}}</p>
+                            <p class="mb-1">{{$msg}}</p>
                         </div>
                     </div>
                 <a href='/'

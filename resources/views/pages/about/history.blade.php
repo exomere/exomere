@@ -2,16 +2,15 @@
 
 $visualFullWidthLayout = true;
 
-$history = config('contents.history.' . app()->getLocale());
 ?>
 
 @extends('pages.layouts.subLayout')
-@section('title', __('gnb.history'))
+@section('title', $about['title'])
 
 @section('id', 'history')
-@section('visual_title',  __('gnb.history') )
-@section('visual_sub_title', __('gnb.history_title'))
-@section('visual_background', 'https://cdn.pixabay.com/photo/2020/03/29/19/20/theatre-4981936_1280.jpg')
+@section('visual_title', $about['title'])
+@section('visual_sub_title', $about['subtitle'])
+@section('visual_background', asset($about['background']))
 
 @section('page-style')
     <style>
@@ -59,50 +58,52 @@ $history = config('contents.history.' . app()->getLocale());
     <?php
     $currentYear = null; ?>
     <ul class="history--list pt-20 px-4 lg:px-44 pb-32 lg:pb-40">
-        @foreach ($history as $year => $months)
-            @foreach ($months as $month => $events)
-                <li class="relative flex flex-col lg:flex-row  pt-0 pr-0 pb-20 pl-8 lg:pl-12" data-aos="fade-up">
-                    <div
-                        class="flex-shrink-0 w-full w-20 lg:w-24 font-bold my-1.5 text-lg">{{ $currentYear != $year ? $year : '' }}</div>
+        @foreach ($contents as $row)
+            @php
+                $year = $row['year'];
+                $month = $row['month'];
+                $events = preg_split('/\R/u', $row['events'], -1, PREG_SPLIT_NO_EMPTY);
+                $eventId = 'events-'.$loop->index;
+            @endphp
+            <li class="relative flex flex-col lg:flex-row  pt-0 pr-0 pb-20 pl-8 lg:pl-12" data-aos="fade-up">
+                <div
+                    class="flex-shrink-0 w-full w-20 lg:w-24 font-bold my-1.5 text-lg">{{ $currentYear != $year ? $year : '' }}</div>
 
-                    <div class="flex lg:flex-row lg:ml-[36px] w-full">
-                        <em class="font-bold w-16 my-1.5 tracking-tight text-right">{{ $month }}</em>
-                        <div class="ml-3 lg:ml-7 my-1.5">
+                <div class="flex lg:flex-row lg:ml-[36px] w-full">
+                    <em class="font-bold w-16 my-1.5 tracking-tight text-right">{{ $month }}</em>
+                    <div class="ml-3 lg:ml-7 my-1.5">
 
-                            @foreach ($events as $index => $event)
-                                @if ($index < 3)
+                        @foreach ($events as $index => $event)
+                            @if ($index < 3)
+                                <p class="mb-4">{{ $event }}</p>
+                            @endif
+                        @endforeach
+
+                        @if (count($events) > 3)
+                            <div class="hidden" id="{{ $eventId }}">
+                                @foreach (array_slice($events,3) as $event)
                                     <p class="mb-4">{{ $event }}</p>
-                                @endif
-                            @endforeach
+                                @endforeach
+                            </div>
 
-                            @if (count($events) > 3)
-                                <div class="hidden" id="{{$year.$month}}">
-                                    @foreach (array_slice($events,3) as $event)
-                                        <p class="mb-4">{{ $event }}</p>
-                                    @endforeach
-                                </div>
-
-                                <button
-                                    class="inline-flex gap-x-1 items-center	bg-gray-200 text-xs px-3 py-1 rounded-full mt-2"
-                                    id="toggle-{{$year.$month}}"
-                                    data-collapse-toggle="{{$year.$month}}"
-                                    aria-expanded="false"
-                                >더보기
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em"
-                                         fill="currentColor"
-                                         class="bi bi-chevron-down" viewBox="0 0 16 16">
-                                        <path fill-rule="evenodd"
-                                              d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/>
-                                    </svg>
-                                </button>
-                        </div>
+                            <button
+                                class="inline-flex gap-x-1 items-center	bg-gray-200 text-xs px-3 py-1 rounded-full mt-2"
+                                id="toggle-{{ $eventId }}"
+                                data-collapse-toggle="{{ $eventId }}"
+                                aria-expanded="false"
+                            >{{ $about['more'] }}
+                                <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em"
+                                     fill="currentColor"
+                                     class="bi bi-chevron-down" viewBox="0 0 16 16">
+                                    <path fill-rule="evenodd"
+                                          d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/>
+                                </svg>
+                            </button>
                         @endif
                     </div>
-                </li>
-                    <?php
-                    //년도가 바뀔때만 노출
-                    $currentYear = $year ?>
-            @endforeach
+                </div>
+            </li>
+            @php($currentYear = $year)
         @endforeach
     </ul>
 @endsection

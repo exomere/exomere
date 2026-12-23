@@ -4,12 +4,12 @@ $visualFullWidthLayout = true;
 ?>
 @extends('pages.layouts.subLayout')
 
-@section('title', __('gnb.about'))
+@section('title', $about['title'])
 
 @section('id', 'about')
-@section('visual_title',  __('gnb.about') )
-@section('visual_sub_title', __('gnb.about_title'))
-@section('visual_background', 'https://cdn.pixabay.com/photo/2020/03/29/19/20/theatre-4981936_1280.jpg')
+@section('visual_title', $about['title'])
+@section('visual_sub_title', $about['subtitle'])
+@section('visual_background', asset($about['background']))
 
 @section('page-style')
     <style>
@@ -38,23 +38,23 @@ $visualFullWidthLayout = true;
                 <div class="pt-20 px-4 lg:px-44">
                     <div class="relative z-30 text-left tracking-tight flex flex-col xl:flex-row gap-x-16 gap-y-4 justify-between my-10">
                         <h2 class="text-3xl text-head font-semibold leading-tight md:text-4xl break-keep  whitespace-pre-line"
-                            data-aos="fade">{{ __('messages.about_head') }}</h2>
+                            data-aos="fade">{{ $about['heading'] }}</h2>
                         <p class="flex-1 w-full md:max-w-4xl xl:max-w-5xl text-sm leading-loose break-keep md:text-xl md:leading-loose
                         whitespace-pre-line "
                            data-aos="fade"
-                           data-aos-delay="100">{{ __('messages.about_content') }}</p>
+                           data-aos-delay="100">{{ $about['description'] }}</p>
                     </div>
                     <div class="flex flex-col gap-y-1 lg:flex-row lg:gap-x-1">
                         <picture class="lg:basis-1/2 overflow-hidden">
-                            <source srcset="{{ asset('assets/img/elements/about_img_01.png') }}">
-                            <img src="{{ asset('assets/img/elements/about_img_01.png') }}"
+                            <source srcset="{{ asset($about['left']) }}">
+                            <img src="{{ asset($about['left']) }}"
                                  alt=""
                                  class="w-full h-full"
                                  data-aos="mix">
                         </picture>
                         <picture class="lg:basis-1/2 overflow-hidden">
-                            <source srcset="{{ asset('assets/img/elements/about_img_02.jpg') }}">
-                            <img src="{{ asset('assets/img/elements/about_img_02.jpg') }}"
+                            <source srcset="{{ asset($about['right']) }}">
+                            <img src="{{ asset($about['right']) }}"
                                  alt=""
                                  class="w-full h-full"
                                  data-aos="mix">
@@ -62,8 +62,8 @@ $visualFullWidthLayout = true;
                     </div>
                     <div class="h-auto mt-10 overflow-hidden">
                         <picture class="size-full">
-                            <source srcset="{{ asset('assets/img/elements/about_img_03.png') }}">
-                            <img src="{{ asset('assets/img/elements/about_img_03.png') }}"
+                            <source srcset="{{ asset($about['bottom']) }}">
+                            <img src="{{ asset($about['bottom']) }}"
                                  alt=""
                                  class=" w-full h-full"
                                  data-aos="mix">

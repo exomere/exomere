@@ -21,6 +21,11 @@ return [
         'scheme' => 'https',
     ],
 
+    'onplat' => [
+        'secret' => env('ONPLAT_API_KEY'),
+        'directors' => json_decode(env('ONPLAT_DIRECTOR_KEYS', '{}'), true, 512, JSON_THROW_ON_ERROR),
+    ],
+
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],

@@ -2,23 +2,18 @@
 
 namespace App\Http\Controllers\FO;
 
-
-use App\Models\ExCenter;
-use Illuminate\Http\Request;
+use App\Services\AboutPages;
 
 class AboutController extends BaseController
 {
-    /**
-     * @param Request $request
-     * @return \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\Foundation\Application
-     */
-    public function branch(Request $request): \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\Foundation\Application
+    public function show(AboutPages $pages, string $page = 'about')
     {
-        $items = ExCenter::active()
-            ->whereNotNull('address')
-            ->get();
+        $locale = array_key_exists(app()->getLocale(), AboutPages::LANGUAGES) ? app()->getLocale() : 'ko';
+        $data = $pages->read($page, $locale);
+        $about = $data['content'];
+        $contents = $about['rows'];
+        $centers = $data['centers'];
 
-        return view('pages.about.branch', compact('items'));
+        return view("pages.about.$page", compact('about', 'contents', 'centers'));
     }
-
 }

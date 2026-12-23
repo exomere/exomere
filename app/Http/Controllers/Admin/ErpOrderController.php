@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exports\OrdersExport;
 use App\Exports\OrderDetailExport;
-use App\Http\Controllers\API\OnPlatController;
+use App\Services\OnPlatPayment;
 use App\Models\ExOrder;
 use App\Models\ExItem;
 use Illuminate\Http\Request;
@@ -195,7 +195,8 @@ class ErpOrderController extends Exomere
 
   public function orderSave(Request $request)
   {
-    $onplatAPI = new OnPlatController();
+    $payment = app(OnPlatPayment::class);
+    $tracks = [];
     $exMember = ExMember::find($request->member_seq);
     $exCenter = ExCenter::find($request->center_seq);
 
@@ -230,61 +231,34 @@ class ErpOrderController extends Exomere
 
     if (isset($request->card_company)) {
       for ($i = 0; $i < count($request->card_company); $i++) {
-        $card_info[$i]['card_company'] = $request->card_company[$i];
-        $card_info[$i]['card_name'] = $request->card_name[$i];
-        $card_info[$i]['card_number'] = $request->card_number[$i];
-        $card_info[$i]['card_payment_price'] = $request->card_payment_price[$i];
-        $card_info[$i]['card_month_plan'] = $request->card_month_plan[$i];
-        $card_info[$i]['card_year_month'] = $request->card_year_month[$i];
-        $card_info[$i]['card_approval_name'] = $request->card_approval_name[$i];
-        $card_info[$i]['card_approval_date'] = $request->card_approval_date[$i];
-        $card_info[$i]['card_password'] = $request->card_password[$i];
-
-        /* 카드결제 */
-        $card_payment_info = [
-          'productName' => $cardProductName,
-          'customerName' => $request->card_approval_name[$i],
-          'customerPhone' => $user_phone,
-          'totalAmount' => $request->card_payment_price[$i],
-          'cardNum' => $request->card_number[$i],
-          'cardInst' => $request->card_month_plan[$i],
-          'expiryDate' => $request->card_year_month[$i],
-          'password2' => $request->card_password[$i],
-          'userInfo' => $resident_number,
-        ];
-
-        $res = $onplatAPI->userOrderPayment($card_payment_info);
-
-        if (isset($res['storeId'])) {
-          $return_card_info = [
-            "member_seq" => $exMember->id,
-            "store_id" => $res['storeId'],
-            "receipt_id" => $res['receiptId'],
-            "receipt_num" => $res['receiptNum'],
-            "trad_date" => $res['tradDate'],
-            "trad_num" => $res['tradNum'],
-            "approval_num" => $res['approvalNum'],
-            "card_name" => $res['cardName'],
-            "card_num" => $res['cardNum'],
-            "card_inst" => $res['cardInst'],
-            "charge_state" => $res['chargeState'],
-            "resp_msg" => $res['respMsg'],
-            "return_url" => $res['returnUrl'],
-            "return_val" => $res['returnVal'],
-            "reg_date" => date('Y-m-d H:i:s'),
-          ];
-
-          ExCardPayment::create($return_card_info);
-
-          $card_info[$i]['card_approval_number'] = $res['approvalNum'];
-
-          if ($res['chargeState'] == "승인거절") {
-            $fail_data = [
-              "msg" => $res['respMsg'],
-            ];
-            return view('pages.erp.order.order_fail')->with($fail_data);
-          }
+        if (($request->existing_card[$i] ?? '') !== '') {
+          $existing = ExOrder::where('member_seq', $exMember->id)->findOrFail($order_seq);
+          $saved = json_decode($existing->card_info, true)[$request->existing_card[$i]] ?? null;
+          abort_unless(is_array($saved), 422);
+          unset($saved['card_password'], $saved['card_year_month']);
+          $saved['card_number'] = '****-****-****-'.substr($saved['card_number'] ?? '', -4);
+          $card_info[] = $saved;
+          continue;
         }
+
+        $card = $payment->authorize($request->payment_token ?? '', $i, $exMember->id, [
+          'product' => $cardProductName,
+          'name' => $request->card_approval_name[$i] ?? '',
+          'phone' => $user_phone,
+          'amount' => $request->card_payment_price[$i] ?? '',
+          'number' => $request->card_number[$i] ?? '',
+          'installment' => $request->card_month_plan[$i] ?? '0',
+          'expiry' => $request->card_year_month[$i] ?? '',
+          'pin' => $request->card_password[$i] ?? '',
+          'dob' => $resident_number,
+          'company' => $request->card_company[$i],
+        ]);
+        if (isset($card['error'])) {
+          $warning = $tracks ? '앞선 카드가 이미 승인되었습니다. 재결제 전 승인 내역을 확인하세요. '.implode(', ', $tracks).' ' : '';
+          return view('pages.erp.order.order_fail', ['msg' => $warning.$card['error']]);
+        }
+        $tracks[] = $card['track_id'];
+        $card_info[] = $card;
       }
     }
 
@@ -359,6 +333,7 @@ class ErpOrderController extends Exomere
       $input_data
     );
 
+    $payment->attach($tracks, $create_order->id);
     (new ErpStockController)->stockManager($create_order->id);
 
     return redirect()->route('erp-order-layouts-order-list');

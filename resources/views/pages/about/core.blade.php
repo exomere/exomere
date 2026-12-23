@@ -1,18 +1,15 @@
 <?php
 
 $visualFullWidthLayout = 1;
-
-$contents = config('contents.core.' . app()->getLocale());
-
 ?>
 @extends('pages.layouts.subLayout')
 
-@section('title', __('gnb.core'))
+@section('title', $about['title'])
 
 @section('id', 'core')
-@section('visual_title',  __('gnb.core') )
-@section('visual_sub_title', __('gnb.core_title'))
-@section('visual_background', 'https://cdn.pixabay.com/photo/2020/03/29/19/20/theatre-4981936_1280.jpg')
+@section('visual_title', $about['title'])
+@section('visual_sub_title', $about['subtitle'])
+@section('visual_background', asset($about['background']))
 
 @section('vendor-style')
     <link href="{{ asset('assets/vendor/libs/swiper/swiper.css') }}" rel="stylesheet">
@@ -88,10 +85,10 @@ $contents = config('contents.core.' . app()->getLocale());
                                         <p class="leading-loose md:leading-loose text-base md:text-lg text-gray-500 mb-3 ">
                                             {{ $content['code'] }}</p>
                                         <p class="@if(in_array(app()->getLocale(), ['jp','cn'])) break-all @endif leading-loose md:leading-loose text-base md:text-lg text-gray-500 mb-3 ">
-                                            {!! $content['description'] !!}
+                                            {!! nl2br(e($content['description'])) !!}
                                         </p>
                                         <small
-                                            class="w-full inline-block text-right text-gray-500">* {{ __('messages.core_raw') }}</small>
+                                            class="w-full inline-block text-right text-gray-500">{{ $about['note'] ? '* '.$about['note'] : '' }}</small>
                                     </div>
                                 </div>
                             </div>

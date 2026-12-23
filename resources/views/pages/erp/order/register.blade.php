@@ -9,6 +9,7 @@
   <!-- Basic Layout -->
   <form method='post' id="order_form" action="{{route('erp-order.save')}}" enctype="multipart/form-data">
     @csrf
+    <input type="hidden" name="payment_token" value="{{ bin2hex(random_bytes(16)) }}">
     <input type='hidden' name='order_seq' value='{{ $order_seq ?? null }}'> 
     <input type='hidden' id='order_date2' value='{{ $order_date ?? date("Y-m-d") }}'> 
     
@@ -265,7 +266,7 @@
                         </div>
                         <label class="col-sm-1 col-form-label" for="payment_card_4"> {{__('erp.password')}} </label>
                         <div class="col-sm-2">
-                          <input type="text" class="form-control" id="payment_card_4" maxlength="2"/>
+                          <input type="password" class="form-control" id="payment_card_4" maxlength="2"/>
                         </div>
                       </div>
                       <div class="row mb-3">
@@ -397,17 +398,18 @@
                             @foreach ($card_info as $card)
                               <tr class='cardInfoTr cardInfo_row_{{$card_cnt}}'>
                                   <td>
-                                  <input type='hidden' class='form-control' readonly name='card_company[]' value='{{$card->card_company}}'>
+                                  <input type='hidden' class='form-control' readonly name='existing_card[]' value='{{ $loop->index }}'>
+                                  <input type='hidden' name='card_company[]' value='{{$card->card_company}}'>
                                   <input type='text' class='form-control' readonly name='card_name[]' value='{{$card->card_name}}'>
                                   </td>
-                                  <td><input type='text' class='form-control' readonly name='card_number[]' value='{{$card->card_number ?? null}}'></td>
+                                  <td><input type='text' class='form-control' readonly name='card_number[]' value='****-****-****-{{ substr($card->card_number ?? '', -4) }}'></td>
                                   <td><input type='text' class='form-control card_payment_price' readonly name='card_payment_price[]' value='{{$card->card_payment_price ?? null}}'></td>
                                   <td><input type='text' class='form-control' readonly name='card_month_plan[]' value='{{$card->card_month_plan ?? null}}'></td>
-                                  <td><input type='text' class='form-control' readonly name='card_year_month[]' value='{{$card->card_year_month ?? null}}'></td>
+                                  <td><input type='text' class='form-control' readonly name='card_year_month[]' value=''></td>
                                   <td><input type='text' class='form-control' readonly name='card_approval_number[]' value='{{$card->card_approval_number ?? null}}'></td>
                                   <td><input type='text' class='form-control' readonly name='card_approval_name[]' value='{{$card->card_approval_name ?? $order_data->card_payment}}'></td>
                                   <td><input type='text' class='form-control' readonly name='card_approval_date[]' value='{{$card->card_approval_date ?? null}}'></td>
-                                  <td><input type='text' class='form-control' readonly name='card_password[]' value='{{$card->card_password ?? null}}'></td>
+                                  <td><input type='text' class='form-control' readonly name='card_password[]' value=''></td>
                                   <td><button type='button' class='btn btn-outline-danger infoRowDel' data-type='card' data-idx='{{$card_cnt ?? null}}' >{{__('erp.remove')}}</button></td>
                               </tr>
                               @php $card_cnt++; @endphp

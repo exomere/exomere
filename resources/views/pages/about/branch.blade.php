@@ -1,14 +1,11 @@
-<?php
-
-?>
 @extends('pages.layouts.subLayout')
 
-@section('title', __('gnb.branch'))
+@section('title', $about['title'])
 
 @section('id', 'branch')
-@section('visual_title',  __('gnb.branch') )
-@section('visual_sub_title', __('gnb.branch_title'))
-@section('visual_background', 'https://cdn.pixabay.com/photo/2020/03/29/19/20/theatre-4981936_1280.jpg')
+@section('visual_title', $about['title'])
+@section('visual_sub_title', $about['subtitle'])
+@section('visual_background', asset($about['background']))
 
 @section('page-style')
 
@@ -53,13 +50,14 @@
                     </button>
                 </div>
                 <div class="overflow-y-auto flex flex-col divide-y divide-solid divide-slate-100">
-                    @foreach($items as $item)
-                        <div class="py-5 cursor-pointer">
-                            <a class="hover:underline"
-                               onclick="updateMap('{{ $item['address'] }}')">
-                                <p class="md:text-lg"><strong>{{ $item['name'] }}</strong></p>
-                                {{ $item['address'] . $item['address_detail']}}
-                            </a>
+                    @foreach($contents as $id => $item)
+                        @continue($item['hidden'] ?? false)
+                        <div class="py-5">
+                            <button type="button" class="hover:underline text-left"
+                                    data-address="{{ $centers[$id]['address'] }}" onclick="updateMap(this.dataset.address)">
+                                <strong class="md:text-lg block">{{ ($item['name'] ?? '') ?: $centers[$id]['name'] }}</strong>
+                                {{ ($item['address'] ?? '') ?: $centers[$id]['address'] }}
+                            </button>
                         </div>
                     @endforeach
                 </div>
@@ -84,10 +82,13 @@
         };
 
         function updateMap(map_src) {
-            const src = map_url + "&q=" + map_src + "&language=" + mappingLanguages[lang];
+            const src = map_url + "&q=" + encodeURIComponent(map_src) + "&language=" + mappingLanguages[lang];
 
             map_frame.src = src;
         }
+        @if($about['map'])
+            updateMap(@js($about['map']));
+        @endif
     </script>
 
 @endsection

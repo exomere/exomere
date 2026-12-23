@@ -273,7 +273,7 @@ var orderReg = {
 
         html += "<tr class='cardInfoTr cardInfo_row_"+trCnt+"'>";
         html += "    <td>";
-        html += "    <input type='hidden' class='form-control' readonly name='card_company[]' value='"+$("#payment_card_1 option:selected").val()+"'>";
+        html += "    <input type='hidden' class='form-control' readonly name='existing_card[]' value=''><input type='hidden' name='card_company[]' value='"+$("#payment_card_1 option:selected").val()+"'>";
         html += "    <input type='text' class='form-control' readonly name='card_name[]' value='"+$("#payment_card_1 option:selected").text()+"'>";
         html += "    </td>";
         html += "    <td><input type='text' class='form-control' readonly name='card_number[]' value='"+ $("#payment_card_2").val() +"'></td>";
@@ -283,7 +283,7 @@ var orderReg = {
         html += "    <td><input type='text' class='form-control' readonly name='card_approval_number[]' value='"+$("#payment_card_8").val()+"'></td>";
         html += "    <td><input type='text' class='form-control' readonly name='card_approval_name[]' value='"+$("#payment_card_3").val()+"'></td>";
         html += "    <td><input type='text' class='form-control' readonly name='card_approval_date[]' value='"+$("#payment_card_9").val()+"'></td>";
-        html += "    <td><input type='text' class='form-control' readonly name='card_password[]' value='"+$("#payment_card_4").val()+"'></td>";
+        html += "    <td><input type='password' class='form-control' readonly name='card_password[]' value='"+$("#payment_card_4").val()+"'></td>";
         html += "    <td><button type='button' class='btn btn-outline-danger infoRowDel' data-type='card' data-idx='"+trCnt+"' >remove</button></td>";
         html += "</tr>";
         

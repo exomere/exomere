@@ -1,18 +1,15 @@
 <?php
 
 $visualFullWidthLayout = 1;
-
-$contents = config('contents.technology.' . app()->getLocale());
-
 ?>
 @extends('pages.layouts.subLayout')
 
-@section('title', __('gnb.technology'))
+@section('title', $about['title'])
 
 @section('id', 'technology')
-@section('visual_title',  __('gnb.technology') )
-@section('visual_sub_title', __('gnb.technology_title'))
-@section('visual_background', 'https://cdn.pixabay.com/photo/2020/03/29/19/20/theatre-4981936_1280.jpg')
+@section('visual_title', $about['title'])
+@section('visual_sub_title', $about['subtitle'])
+@section('visual_background', asset($about['background']))
 
 @section('vendor-style')
     <link href="{{ asset('assets/vendor/libs/swiper/swiper.css') }}" rel="stylesheet">
@@ -78,14 +75,16 @@ $contents = config('contents.technology.' . app()->getLocale());
                                 </div>
                                 <div class="pt-10 pb-20 px-8 lg:p-0 lg:p-[5%] xl:p-[10%] leading-loose md:basis-1/2"
                                      data-aos="fade-up">
-                                    <h2 class="@if(in_array(app()->getLocale(), ['jp','cn'])) break-all @endif inline-block font-bold text-2xl mb-7">{{ $content['title'] }}</h2>
+                                    <h2 class="@if(in_array(app()->getLocale(), ['jp','cn'])) break-all @endif inline-block font-bold text-2xl mb-7">{{ $content['title'] }}
+                                        <small class="font-light text-sm block">{{ $content['title_sub'] }}</small>
+                                    </h2>
                                     <p class="leading-loose md:leading-loose text-base md:text-lg text-gray-500 mb-3 ">
                                         {{ $content['code'] }}</p>
                                     <p class="@if(in_array(app()->getLocale(), ['jp','cn'])) break-all @endif leading-loose md:leading-loose text-base md:text-lg text-gray-500 mb-3 ">
-                                        {!! $content['description'] !!}
+                                        {!! nl2br(e($content['description'])) !!}
                                     </p>
                                     <small
-                                        class="w-full inline-block text-right text-gray-500">* {{ __('messages.core_raw') }}</small>
+                                        class="w-full inline-block text-right text-gray-500">{{ $about['note'] ? '* '.$about['note'] : '' }}</small>
                                 </div>
                             </div>
                         </div>

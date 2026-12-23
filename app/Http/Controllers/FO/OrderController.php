@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers\FO;
 
-use App\Http\Controllers\API\OnPlatController;
+use App\Services\OnPlatPayment;
 use App\Http\Controllers\Exomere;
 
 
-use App\Models\ExCardPayment;
 use App\Models\ExCart;
 use App\Models\ExCenter;
 use App\Models\ExItem;
@@ -286,7 +285,6 @@ class OrderController extends Exomere
         $ex_member = ExMember::find($request->session()->get("member_seq"));
         
         $item_array = [];
-        $card_info = [];
         $account_info = [];
         $point_payment = $request->use_point ?? 0;
         $card_payment = 0;
@@ -303,7 +301,9 @@ class OrderController extends Exomere
 
             $item_info = ExItem::find($request->pd_id[$i]);
 
-            ExCart::where('member_seq',$ex_member->id)->where('pd_seq',$item_info->id)->delete();
+            if ($request->payment_type === 'card' && !filter_var($request->pd_qty[$i] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
+                return view('pages.mypage.order_fail', ['msg' => '상품 수량을 확인해 주세요.']);
+            }
 
             $item_array[$i]['pd_seq'] = $item_info->id;
             $item_array[$i]['pd_qty'] = $request->pd_qty[$i];
@@ -430,83 +430,33 @@ class OrderController extends Exomere
         }
         $card_info_in_array = [];
         if($request->payment_type == 'card'){
+            $shipping = $request->receipt_method === 'scene' || $total_amount >= 300000 ? 0 : 4000;
+            if (!ctype_digit((string) $point_payment) || $point_payment > ($ex_member->remain_points ?? 0)
+                || (string) $request->total_price !== (string) ($total_amount + $shipping - $point_payment)) {
+                return view('pages.mypage.order_fail', ['msg' => '주문 금액과 사용 포인트를 확인해 주세요.']);
+            }
+
+            $payment = app(OnPlatPayment::class);
+            $card = $payment->authorize($request->payment_token ?? '', 0, $ex_member->id, [
+                'product' => $item_array[0]['pd_name'].' 외 '.(count($item_array) - 1),
+                'name' => $request->card_name ?? '',
+                'phone' => $phone,
+                'amount' => $request->total_price,
+                'number' => $request->card_number ?? '',
+                'installment' => $request->card_installment ?? '0',
+                'expiry' => $request->card_year.str_pad($request->card_month ?? '', 2, '0', STR_PAD_LEFT),
+                'pin' => $request->card_password ?? '',
+                'dob' => $request->user_brith ?? '',
+                'company' => $request->card_company ?? '',
+            ]);
+            if (isset($card['error'])) {
+                return view('pages.mypage.order_fail', ['msg' => $card['error']]);
+            }
+
             $is_approval = 'Y';
-            /* 카드결제 */
-            $onplatAPI = new OnPlatController();
-            
-            $card_month = $request->card_month;
-            if(10 > $request->card_month){
-                $card_month = "0".$request->card_month;
-            }
-
-            $product_name = $item_array[0]['pd_name']."외 ".(count($request->pd_id) - 1);
-
-            $card_payment_info = [
-                'productName' => $product_name,
-                'customerName' => $request->card_name,
-                'customerPhone' => $phone,
-                'totalAmount' => $request->total_price,
-                'cardNum' => str_replace('-','',$request->card_number),
-                'cardInst' => $request->card_installment,
-                'expiryDate' => $request->card_year.$card_month,
-                'password2' => $request->card_password,
-                'userInfo' => $request->user_brith,
-            ];
-
-            $res = $onplatAPI->userOrderPayment($card_payment_info);
-
-            if(isset($res['storeId'])){
-                $return_card_info = [
-                    "member_seq" => $ex_member->id,
-                    "store_id" => $res['storeId'],
-                    "receipt_id" => $res['receiptId'],
-                    "receipt_num" => $res['receiptNum'],
-                    "trad_date" => $res['tradDate'],
-                    "trad_num" => $res['tradNum'],
-                    "approval_num" => $res['approvalNum'],
-                    "user_name" => $request->card_name,
-                    "card_name" => $res['cardName'],
-                    "card_num" => $res['cardNum'],
-                    "card_inst" => $res['cardInst'],
-                    "charge_state" => $res['chargeState'],
-                    "resp_msg" => $res['respMsg'],
-                    "return_url" => $res['returnUrl'],
-                    "return_val" => $res['returnVal'],
-                    "payment_price" => $request->total_price,
-                    "reg_date" => date('Y-m-d H:i:s'),
-                ];
-
-                if(isset($request->card_name)){
-                    $card_info_in_array[0]['card_company'] = $request->card_company ?? null;
-                    $card_info_in_array[0]['card_name'] = $res['cardName'] ?? null;
-                    $card_info_in_array[0]['card_number'] = $res['cardNum'] ?? null;
-                    $card_info_in_array[0]['card_payment_price'] = $request->total_price ?? null;
-                    $card_info_in_array[0]['card_month_plan'] = $res['cardInst'] ?? null;
-                    $card_info_in_array[0]['card_year_month'] = ($request->card_year ?? '').($card_month ?? '');
-                    $card_info_in_array[0]['card_approval_number'] = $res['approvalNum'] ?? null;
-                    $card_info_in_array[0]['card_approval_name'] = $request->card_name ?? null;
-                    $card_info_in_array[0]['card_approval_date'] = $request->card_approval_date ?? null;
-                    $card_info_in_array[0]['card_password'] = $request->card_password ?? null;
-                }
-                
-                $card_payment = $request->total_price;
-                $card_info = ExCardPayment::create($return_card_info);
-                
-                if($res['chargeState'] == "승인거절"){
-                    $fail_data = [
-                        "msg" => $res['respMsg'],
-                    ];
-                    return view('pages.mypage.order_fail')->with($fail_data);
-                }
-            }else{
-                $fail_data = [
-                    "msg" => "입력 카드정보가 정확하지 않습니다.",
-                ];
-                return view('pages.mypage.order_fail')->with($fail_data);
-            }
-            
-            
-            /* 카드결제 */
+            $card_info_in_array[] = $card;
+            $card_payment = $card['card_payment_price'];
+            $return_card_info = ['approval_num' => $card['card_approval_number']];
         }else{
             $account_info[0]['account_number'] = "KB국민 계좌번호 989801-00-072129 ㈜엑소미어";
             $account_info[0]['account_head'] = $request->account_name;
@@ -533,6 +483,11 @@ class OrderController extends Exomere
             $info_total_price = $request->total_price - $delivery_fee + $point_payment;
         }else{
             $info_total_price = $request->total_price + $point_payment ?? 0;
+        }
+
+        if (isset($shipping)) {
+            $delivery_fee = $shipping;
+            $info_total_price = $total_amount;
         }
 
         $order_type = 'new';
@@ -582,6 +537,10 @@ class OrderController extends Exomere
         ];
         // dd($input_data);
         $create_order = ExOrder::create($input_data);
+        if (isset($payment)) {
+            $payment->attach([$card['track_id']], $create_order->id);
+        }
+        ExCart::where('member_seq', $ex_member->id)->whereIn('pd_seq', $request->pd_id)->delete();
 
         if($point_payment > 0){
             
@@ -603,14 +562,6 @@ class OrderController extends Exomere
             ]);
         }
 
-        if(isset($card_info->id)){
-            ExCardPayment::find($card_info->id)->update([
-                "order_id" => $create_order->id,
-            ]);
-        }
-
-        
-        
         $complete_data = [
             "input_data" => $input_data,
             "payment_type" => $request->payment_type,
@@ -619,24 +570,17 @@ class OrderController extends Exomere
             "point_payment" => $point_payment,
             "phone" => $request->user_phone,
         ];
-        // dd($complete_data);
-        return redirect()->route('user.order_complete',$complete_data);
-        // return view('pages.mypage.order_complete')->with($complete_data);
+        return redirect()->route('user.order_complete')->with('completed_order', $complete_data);
     }
 
-    public function orderComplete(Request $request){
-        
-        
-        $datas = [
-            "input_data" => $request->input_data,
-            "payment_type" => $request->payment_type,
-            "return_card_info" => $request->return_card_info ?? [],
-            "total_amount" => $request->total_amount,
-            "point_payment" => $request->point_payment,
-            "phone" => $request->phone,
-        ];
-        
-        return view('pages.mypage.order_complete')->with($datas);
-        // return view('pages.mypage.order_complete')->with($datas);
+    public function orderComplete(Request $request)
+    {
+        $order = $request->session()->get('completed_order');
+        if (!$order || $order['input_data']['member_seq'] != $request->session()->get('member_seq')) {
+            return redirect('/');
+        }
+
+        $request->session()->keep('completed_order');
+        return view('pages.mypage.order_complete', $order);
     }
 }

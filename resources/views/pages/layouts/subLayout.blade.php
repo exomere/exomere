@@ -15,7 +15,8 @@ $whiteHeader = true;
         <section class="max-lg:h-[50vh] h-[50vh]">
             <!-- Sub visual Wrapper -->
             <div class="relative pt-[80px] lg:pt-[160px] w-full h-full flex flex-col items-center justify-center
-                    bg-cover bg-no-repeat bg-center bg-[url('@yield('visual_background')')]">
+                    bg-cover bg-no-repeat bg-center bg-[url('@yield('visual_background')')]"
+                 @isset($about['background']) style="background-image: url('{{ asset($about['background']) }}')" @endisset>
                 <div class="absolute inset-0 size-full bg-black/50"></div>
 
                 <!-- Sub visual Text -->

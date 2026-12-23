@@ -1,0 +1,189 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\OnPlatPayment;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class OnPlatPaymentTest extends TestCase
+{
+    private const TOKEN = '0123456789abcdef0123456789abcdef';
+
+    private const CARD = [
+        'amount' => '15,000', 'number' => '4111-1111-1111-1111',
+        'expiry' => '2912', 'dob' => '900101', 'pin' => '01',
+        'installment' => '03', 'name' => 'Test', 'phone' => '010-0000-1234',
+        'product' => 'Product', 'company' => 'Card',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['database.default' => 'onplat_test', 'database.connections.onplat_test' => [
+            'driver' => 'sqlite', 'database' => ':memory:',
+        ], 'services.onplat' => ['secret' => 'shared', 'directors' => []]]);
+        (require database_path('migrations/2026_12_23_000001_create_onplat_payments_table.php'))->up();
+        Http::preventStrayRequests();
+        request()->server->set('REMOTE_ADDR', '203.0.113.10');
+        session(['director_code' => '123']);
+    }
+
+    private function approved($request, array $changes = [])
+    {
+        return Http::response($changes + [
+            'resultCd' => '0000', 'trackId' => $request['trackId'], 'amount' => 15000,
+            'trxType' => 'authorize', 'trxId' => 'TRX1', 'authCd' => '12345678',
+            'trxDate' => '20261027120000', 'issuer' => 'Test Card',
+        ]);
+    }
+
+    public function test_shared_account_reserves_once_and_masks_card(): void
+    {
+        Http::fake(function ($request) {
+            $this->assertDatabaseHas('onplat_payments', ['track_id' => $request['trackId'], 'status' => 'pending']);
+            $this->assertSame('https://api.onplat.kr/api/v1/payment/authorize', $request->url());
+            $this->assertTrue($request->hasHeader('Authorization', 'shared'));
+            $this->assertSame(15000, $request['amount']);
+            $this->assertSame('4111111111111111', $request['number']);
+            $this->assertSame('01', $request['pin']);
+            $this->assertSame('01000001234', $request['customer']['phoneNo']);
+            $this->assertSame('203.0.113.10', $request['remoteIp']);
+
+            return $this->approved($request);
+        });
+        $service = new OnPlatPayment;
+        $card = $service->authorize(self::TOKEN, 0, 7, self::CARD);
+        $this->assertSame('****-****-****-1111', $card['card_number']);
+        $this->assertArrayNotHasKey('card_password', $card);
+        $service->attach([$card['track_id']], 9);
+        $this->assertDatabaseHas('onplat_payments', ['order_id' => 9, 'account' => 'EXOMERE', 'status' => 'approved']);
+        $this->assertArrayHasKey('error', $service->authorize(self::TOKEN, 0, 7, self::CARD));
+        Http::assertSentCount(1);
+    }
+
+    public function test_director_override_and_inquiry_without_reauthorization(): void
+    {
+        config(['services.onplat.directors' => ['123' => 'separate']]);
+        Http::fake(function ($request) {
+            $this->assertTrue($request->hasHeader('Authorization', 'separate'));
+            if (str_ends_with($request->url(), '/authorize')) {
+                return Http::response(['resultCd' => 'P005']);
+            }
+            $this->assertStringEndsWith('/inquiry', $request->url());
+            $this->assertSame(['trxDay', 'trackId'], array_keys($request->data()));
+
+            return $this->approved($request);
+        });
+        $card = (new OnPlatPayment)->authorize(self::TOKEN, 0, 7, self::CARD);
+        $this->assertSame('12345678', $card['card_approval_number']);
+        $this->assertDatabaseHas('onplat_payments', ['account' => 'director-123', 'status' => 'approved']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_decline_mismatch_and_unknown_are_never_approved(): void
+    {
+        Http::fakeSequence()->push(['resultCd' => 'P002'])
+            ->push(['resultCd' => '0000', 'trackId' => 'another'])
+            ->pushStatus(503)->push(['resultCd' => 'P011']);
+        foreach ([0, 1, 2] as $i) {
+            $this->assertArrayHasKey('error', (new OnPlatPayment)->authorize(self::TOKEN, $i, 7, self::CARD));
+        }
+        $this->assertSame(2, DB::table('onplat_payments')->where('status', 'pending')->count());
+        $this->assertDatabaseHas('onplat_payments', ['status' => 'declined']);
+        Http::assertSentCount(4);
+    }
+
+    public function test_invalid_amount_and_missing_key_do_not_send(): void
+    {
+        Http::fake();
+        $service = new OnPlatPayment;
+        $this->assertArrayHasKey('error', $service->authorize(self::TOKEN, 0, 7, ['amount' => '999'] + self::CARD));
+        config(['services.onplat.directors' => ['123' => '']]);
+        $this->assertArrayHasKey('error', $service->authorize(self::TOKEN, 0, 7, self::CARD));
+        Http::assertNothingSent();
+    }
+
+    public function test_storefront_checks_total_and_saves_only_masked_payment(): void
+    {
+        app()->setLocale('ko');
+        DB::statement('CREATE TABLE ex_members (id INTEGER, phone TEXT, member_position TEXT, name TEXT, member_id TEXT)');
+        DB::statement("INSERT INTO ex_members VALUES (7, '01000001234', '회원', 'Test', 'member')");
+        DB::statement('CREATE TABLE ex_items (id INTEGER, name TEXT, mem_price INTEGER)');
+        DB::statement("INSERT INTO ex_items VALUES (1, 'Product', 11000)");
+        DB::statement('CREATE TABLE ex_cart (member_seq INTEGER, pd_seq INTEGER)');
+        DB::statement('INSERT INTO ex_cart VALUES (7, 1)');
+        DB::statement('CREATE TABLE ex_center (id INTEGER)');
+        DB::statement('CREATE TABLE ex_orders (id INTEGER PRIMARY KEY, order_code, member_seq, member_id,
+            member_name, recommend_seq, recommend_id, recommend_name, order_type, center_seq, center_name,
+            receipt_method, delivery_name, delivery_phone, zipcode, address, address_detail, remark,
+            total_amount, total_pv, remaining_amount, payment_amount, delivery_amount, point_payment,
+            card_payment, account_payment, is_approval, item_info, card_info, account_info, order_date,
+            site_code, reg_name, created_at, updated_at)');
+        Http::fake(fn ($request) => $this->approved($request));
+        session(['member_seq' => 7]);
+        request()->setLaravelSession(session()->driver());
+        request()->merge([
+            'pd_id' => [1], 'pd_qty' => [1], 'payment_type' => 'card', 'payment_token' => self::TOKEN,
+            'total_price' => '1000', 'card_number' => self::CARD['number'], 'card_password' => '01',
+            'card_name' => 'Test', 'card_month' => '3', 'card_year' => '29', 'user_brith' => '900101',
+        ]);
+        $controller = new \App\Http\Controllers\FO\OrderController;
+        $this->assertSame('pages.mypage.order_fail', $controller->doPayment(request())->name());
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('ex_cart', 1);
+        request()->merge(['total_price' => '15000']);
+        $response = $controller->doPayment(request());
+        $this->assertSame(route('user.order_complete'), $response->getTargetUrl());
+        $this->assertDatabaseHas('onplat_payments', ['order_id' => 1, 'amount' => 15000]);
+        $this->assertDatabaseCount('ex_cart', 0);
+        $card = json_decode(DB::table('ex_orders')->value('card_info'), true)[0];
+        $this->assertSame('****-****-****-1111', $card['card_number']);
+        $this->assertArrayNotHasKey('card_password', $card);
+        Http::assertSent(fn ($request) => $request['expiry'] === '2903');
+    }
+
+    public function test_erp_warns_about_prior_approval_on_partial_failure(): void
+    {
+        DB::statement('CREATE TABLE ex_members (id INTEGER, resident_number TEXT)');
+        DB::statement("INSERT INTO ex_members VALUES (7, '900101')");
+        DB::statement('CREATE TABLE ex_center (id INTEGER)');
+        request()->merge([
+            'member_seq' => 7, 'phone' => '01000001234', 'payment_token' => self::TOKEN,
+            'pd_seq' => [1], 'pd_qty' => [1], 'pd_price' => [30000], 'pd_name' => ['Product'], 'pd_pv' => [0],
+            'card_company' => ['Card', 'Card'], 'existing_card' => [null, null],
+            'card_number' => [self::CARD['number'], self::CARD['number']],
+            'card_password' => ['01', '02'], 'card_year_month' => ['2912', '2912'],
+            'card_payment_price' => ['15,000', '15,000'], 'card_approval_name' => ['Test', 'Test'],
+        ]);
+        Http::fake(fn ($request) => $request['pin'] === '01'
+            ? $this->approved($request) : Http::response(['resultCd' => 'P004']));
+        $view = (new \App\Http\Controllers\Admin\ErpOrderController)->orderSave(request());
+        $this->assertSame('pages.erp.order.order_fail', $view->name());
+        $this->assertStringContainsString('이미 승인', $view->getData()['msg']);
+        $this->assertDatabaseHas('onplat_payments', ['status' => 'approved', 'order_id' => null]);
+        $this->assertDatabaseHas('onplat_payments', ['status' => 'declined']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_amount_mismatch_and_timeout_stay_pending(): void
+    {
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/inquiry')) {
+                return Http::response(['resultCd' => 'P011']);
+            }
+            if ($request['pin'] === '02') {
+                throw new \Illuminate\Http\Client\ConnectionException('timeout');
+            }
+
+            return $this->approved($request, ['amount' => 1000]);
+        });
+        foreach (['01', '02'] as $i => $pin) {
+            $result = (new OnPlatPayment)->authorize(self::TOKEN, $i, 7, ['pin' => $pin] + self::CARD);
+            $this->assertStringContainsString('다시 결제하지', $result['error']);
+        }
+        $this->assertSame(2, DB::table('onplat_payments')->where('status', 'pending')->count());
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/inquiry'));
+    }
+}
