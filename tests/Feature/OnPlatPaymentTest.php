@@ -187,13 +187,65 @@ class OnPlatPaymentTest extends TestCase
         $this->assertSame($memberPhone, DB::table('ex_members')->where('id', 7)->value('phone'));
     }
 
+    public static function erpPhones(): array
+    {
+        return [
+            'delivery phone takes priority' => ['010 1234-5678', '010-0000-1234', '01012345678'],
+            'no member phone' => ['010-1234-5678', null, '01012345678'],
+            'blank delivery phone' => ['  ', '010 0000-1234', '01000001234'],
+            'both blank' => [null, null, null],
+            'invalid delivery phone' => ['invalid', '010-0000-1234', null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('erpPhones')]
+    public function test_erp_order_uses_delivery_phone_then_member_phone(
+        ?string $deliveryPhone, ?string $memberPhone, ?string $expectedPhone
+    ): void {
+        DB::statement('CREATE TABLE ex_notices (id INTEGER, nation TEXT, deleted_at TEXT)');
+        DB::statement('CREATE TABLE ex_members (id INTEGER, resident_number TEXT, phone TEXT)');
+        DB::statement("INSERT INTO ex_members VALUES (7, '900101', ?)", [$memberPhone]);
+        DB::statement('CREATE TABLE ex_center (id INTEGER)');
+        DB::statement('CREATE TABLE ex_orders (id INTEGER PRIMARY KEY, member_seq, member_id,
+            member_name, recommend_seq, recommend_id, recommend_name, order_type, center_seq, center_name,
+            receipt_method, delivery_name, delivery_phone, zipcode, address, address_detail, remark,
+            total_amount, total_pv, remaining_amount, payment_amount, delivery_amount,
+            point_payment, cash_payment, card_payment, account_payment, is_approval, item_info, card_info,
+            account_info, order_date, nation, site_code, reg_name, created_at, updated_at)');
+        DB::statement('CREATE TABLE ex_item_stock (id INTEGER PRIMARY KEY, item_seq, stock)');
+        Http::fake(fn ($request) => $this->approved($request, ['amount' => 4500]));
+        $response = $this->actingAs(new \App\Models\ExMember(['id' => 1]))->post(route('erp-order.save'), [
+            'member_seq' => 7, 'member_info' => 'member | Test', 'delivery_phone' => $deliveryPhone,
+            'payment_token' => self::TOKEN, 'pd_seq' => [1], 'pd_qty' => [1], 'pd_price' => [4500],
+            'pd_name' => ['Product'], 'pd_pv' => [0], 'card_company' => ['Card'],
+            'card_number' => [self::CARD['number']], 'card_password' => ['01'], 'card_year_month' => ['2912'],
+            'card_payment_price' => ['4,500'], 'card_approval_name' => ['Test'], 'card_month_plan' => ['0'],
+            'total_amount' => '4,500', 'payment_amount' => '4,500', 'card_payment' => '4,500',
+            'point_payment' => '0', 'remaining_amount' => '0', 'delivery_amount' => '0',
+            'cash_payment' => '0', 'account_payment' => '0',
+        ]);
+        if ($expectedPhone === null) {
+            $response->assertViewIs('pages.erp.order.order_fail')->assertSee('전화번호');
+            Http::assertNothingSent();
+            $this->assertDatabaseCount('onplat_payments', 0);
+            $this->assertDatabaseCount('ex_orders', 0);
+
+            return;
+        }
+        $response->assertRedirect(route('erp-order-layouts-order-list'));
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request['customer']['phoneNo'] === $expectedPhone);
+        $this->assertDatabaseHas('onplat_payments', ['order_id' => 1, 'amount' => 4500, 'status' => 'approved']);
+        $this->assertSame($memberPhone, DB::table('ex_members')->value('phone'));
+    }
+
     public function test_erp_warns_about_prior_approval_on_partial_failure(): void
     {
         DB::statement('CREATE TABLE ex_members (id INTEGER, resident_number TEXT)');
         DB::statement("INSERT INTO ex_members VALUES (7, '900101')");
         DB::statement('CREATE TABLE ex_center (id INTEGER)');
         request()->merge([
-            'member_seq' => 7, 'phone' => '01000001234', 'payment_token' => self::TOKEN,
+            'member_seq' => 7, 'delivery_phone' => '01000001234', 'payment_token' => self::TOKEN,
             'pd_seq' => [1], 'pd_qty' => [1], 'pd_price' => [30000], 'pd_name' => ['Product'], 'pd_pv' => [0],
             'card_company' => ['Card', 'Card'], 'existing_card' => [null, null],
             'card_number' => [self::CARD['number'], self::CARD['number']],

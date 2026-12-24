@@ -201,7 +201,9 @@ class ErpOrderController extends Exomere
     $exCenter = ExCenter::find($request->center_seq);
 
     $resident_number = substr(str_replace('-', '', $exMember->resident_number ?? null), 0, 6);
-    $user_phone = str_replace('-', '', $request->phone);
+    $user_phone = $request->filled('delivery_phone')
+      ? $request->input('delivery_phone')
+      : ($exMember->phone ?? '');
     $order_seq = $request->order_seq ?? null;
     $is_approval = 'Y';
     $item_info = [];
