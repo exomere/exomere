@@ -20,8 +20,6 @@
           <small class="text-muted float-end"><input type="button" class="btn btn-primary saveBtn" value='{{__('erp.save')}}'></small>
         </div>
         <div class="card-body">
-          <form>
-            @csrf
             <div class="row mb-3">
               <label class="col-sm-1 col-form-label" for="member_info"> <span style='color:red;'>*</span> {{__('erp.member_selection')}} </label>
               <div class="col-sm-6">
@@ -270,6 +268,24 @@
                         </div>
                       </div>
                       <div class="row mb-3">
+                        <label class="col-sm-1 col-form-label" for="payment_identity_type">카드 인증</label>
+                        <div class="col-sm-4">
+                          <select class="form-select" id="payment_identity_type">
+                            <option value="member">개인 · 회원 생년월일 사용</option>
+                            <option value="personal">개인 · 생년월일 직접 입력</option>
+                            <option value="business">법인 · 사업자등록번호 직접 입력</option>
+                          </select>
+                        </div>
+                        <div class="col-sm-4" id="payment_identity_group" hidden>
+                          <label for="payment_identity" class="visually-hidden">카드 명의자 생년월일 또는 사업자등록번호</label>
+                          <input class="form-control" type="text" inputmode="numeric" autocomplete="off"
+                                 id="payment_identity" maxlength="6" placeholder="생년월일 6자리 (YYMMDD)" disabled>
+                        </div>
+                        <div class="offset-sm-1 col-sm-10 form-text">
+                          카드 명의자가 회원과 다르면 직접 입력하세요. 승인 후 주문에 암호화해 저장하며 회원정보는 변경되지 않습니다.
+                        </div>
+                      </div>
+                      <div class="row mb-3">
                         <label class="col-sm-1 col-form-label" for="payment_card_5"> {{__('erp.installment_month')}} </label>
                         <div class="col-sm-2">
                           <select class="form-select"  id="payment_card_5">
@@ -387,7 +403,7 @@
                           <th>{{__('erp.approval_number')}}</th>
                           <th>{{__('erp.owner_name')}}</th>
                           <th>{{__('erp.approval_date')}}</th>
-                          <th>{{__('erp.password')}}</th>
+                          <th>카드 인증</th>
                           <th>{{__('erp.management')}}</th>
                         </tr>
                       </thead>
@@ -409,7 +425,12 @@
                                   <td><input type='text' class='form-control' readonly name='card_approval_number[]' value='{{$card->card_approval_number ?? null}}'></td>
                                   <td><input type='text' class='form-control' readonly name='card_approval_name[]' value='{{$card->card_approval_name ?? $order_data->card_payment}}'></td>
                                   <td><input type='text' class='form-control' readonly name='card_approval_date[]' value='{{$card->card_approval_date ?? null}}'></td>
-                                  <td><input type='text' class='form-control' readonly name='card_password[]' value=''></td>
+                                  <td>
+                                    {{ \App\Services\OrderCardIdentity::display($card) }}
+                                    <input type="hidden" name="card_identity_type[]" value="">
+                                    <input type="hidden" name="card_identity[]" value="">
+                                    <input type="hidden" name="card_password[]" value="">
+                                  </td>
                                   <td><button type='button' class='btn btn-outline-danger infoRowDel' data-type='card' data-idx='{{$card_cnt ?? null}}' >{{__('erp.remove')}}</button></td>
                               </tr>
                               @php $card_cnt++; @endphp
@@ -509,7 +530,6 @@
                 <!--/ Responsive Table  -->
               </div>
             </div>
-          </form>
         </div>
       </div>
     </div>
@@ -581,7 +601,7 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://code.jquery.com/ui/1.14.0/jquery-ui.js"></script>
 <script src="https://spi.maps.daum.net/imap/map_js_init/postcode.v2.js"></script>
-<script src="/assets/js/admin/order-register.js"></script>
+<script src="/assets/js/admin/order-register.js?v=card-identity-1"></script>
 
 <script>
 $(document).ready(function() {

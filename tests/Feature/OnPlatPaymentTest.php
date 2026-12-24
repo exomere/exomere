@@ -202,28 +202,8 @@ class OnPlatPaymentTest extends TestCase
     public function test_erp_order_uses_delivery_phone_then_member_phone(
         ?string $deliveryPhone, ?string $memberPhone, ?string $expectedPhone
     ): void {
-        DB::statement('CREATE TABLE ex_notices (id INTEGER, nation TEXT, deleted_at TEXT)');
-        DB::statement('CREATE TABLE ex_members (id INTEGER, resident_number TEXT, phone TEXT)');
-        DB::statement("INSERT INTO ex_members VALUES (7, '900101', ?)", [$memberPhone]);
-        DB::statement('CREATE TABLE ex_center (id INTEGER)');
-        DB::statement('CREATE TABLE ex_orders (id INTEGER PRIMARY KEY, member_seq, member_id,
-            member_name, recommend_seq, recommend_id, recommend_name, order_type, center_seq, center_name,
-            receipt_method, delivery_name, delivery_phone, zipcode, address, address_detail, remark,
-            total_amount, total_pv, remaining_amount, payment_amount, delivery_amount,
-            point_payment, cash_payment, card_payment, account_payment, is_approval, item_info, card_info,
-            account_info, order_date, nation, site_code, reg_name, created_at, updated_at)');
-        DB::statement('CREATE TABLE ex_item_stock (id INTEGER PRIMARY KEY, item_seq, stock)');
         Http::fake(fn ($request) => $this->approved($request, ['amount' => 4500]));
-        $response = $this->actingAs(new \App\Models\ExMember(['id' => 1]))->post(route('erp-order.save'), [
-            'member_seq' => 7, 'member_info' => 'member | Test', 'delivery_phone' => $deliveryPhone,
-            'payment_token' => self::TOKEN, 'pd_seq' => [1], 'pd_qty' => [1], 'pd_price' => [4500],
-            'pd_name' => ['Product'], 'pd_pv' => [0], 'card_company' => ['Card'],
-            'card_number' => [self::CARD['number']], 'card_password' => ['01'], 'card_year_month' => ['2912'],
-            'card_payment_price' => ['4,500'], 'card_approval_name' => ['Test'], 'card_month_plan' => ['0'],
-            'total_amount' => '4,500', 'payment_amount' => '4,500', 'card_payment' => '4,500',
-            'point_payment' => '0', 'remaining_amount' => '0', 'delivery_amount' => '0',
-            'cash_payment' => '0', 'account_payment' => '0',
-        ]);
+        $response = $this->post(route('erp-order.save'), $this->erpOrder($deliveryPhone, $memberPhone));
         if ($expectedPhone === null) {
             $response->assertViewIs('pages.erp.order.order_fail')->assertSee('전화번호');
             Http::assertNothingSent();
@@ -237,6 +217,97 @@ class OnPlatPaymentTest extends TestCase
         Http::assertSent(fn ($request) => $request['customer']['phoneNo'] === $expectedPhone);
         $this->assertDatabaseHas('onplat_payments', ['order_id' => 1, 'amount' => 4500, 'status' => 'approved']);
         $this->assertSame($memberPhone, DB::table('ex_members')->value('phone'));
+    }
+
+    private function erpOrder(?string $deliveryPhone = '01012345678', ?string $memberPhone = null): array
+    {
+        DB::statement('CREATE TABLE ex_notices (id INTEGER, nation TEXT, deleted_at TEXT)');
+        DB::statement('CREATE TABLE ex_members (id INTEGER, resident_number TEXT, phone TEXT)');
+        DB::statement("INSERT INTO ex_members VALUES (7, '900101', ?)", [$memberPhone]);
+        DB::statement('CREATE TABLE ex_center (id INTEGER)');
+        DB::statement('CREATE TABLE ex_orders (id INTEGER PRIMARY KEY, member_seq, member_id,
+            member_name, recommend_seq, recommend_id, recommend_name, order_type, center_seq, center_name,
+            receipt_method, delivery_name, delivery_phone, zipcode, address, address_detail, remark,
+            total_amount, total_pv, remaining_amount, payment_amount, delivery_amount,
+            point_payment, cash_payment, card_payment, account_payment, is_approval, item_info, card_info,
+            account_info, order_date, nation, site_code, reg_name, created_at, updated_at)');
+        DB::statement('CREATE TABLE ex_item_stock (id INTEGER PRIMARY KEY, item_seq, stock)');
+        $this->actingAs(new \App\Models\ExMember(['id' => 1]));
+
+        return [
+            'member_seq' => 7, 'member_info' => 'member | Test', 'delivery_phone' => $deliveryPhone,
+            'payment_token' => self::TOKEN, 'pd_seq' => [1], 'pd_qty' => [1], 'pd_price' => [4500],
+            'pd_name' => ['Product'], 'pd_pv' => [0], 'card_company' => ['Card'],
+            'card_number' => [self::CARD['number']], 'card_password' => ['01'], 'card_year_month' => ['2912'],
+            'card_payment_price' => ['4,500'], 'card_approval_name' => ['Test'], 'card_month_plan' => ['0'],
+            'total_amount' => '4,500', 'payment_amount' => '4,500', 'card_payment' => '4,500',
+            'point_payment' => '0', 'remaining_amount' => '0', 'delivery_amount' => '0',
+            'cash_payment' => '0', 'account_payment' => '0',
+        ];
+    }
+
+    public static function cardIdentities(): array
+    {
+        return [
+            ['personal', '010203', '010203'],
+            ['business', '123-45-67890', '1234567890'],
+            ['member', '', '900101'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('cardIdentities')]
+    public function test_erp_saves_encrypted_identity_for_approved_card_only(string $kind, string $input, string $expected): void
+    {
+        $order = $this->erpOrder();
+        $order['card_identity_type'] = [$kind];
+        $order['card_identity'] = [$input];
+        if ($kind === 'business') {
+            $order['card_password'] = [''];
+        }
+        Http::fake(fn ($request) => $this->approved($request, ['amount' => 4500]));
+        $this->post(route('erp-order.save'), $order)->assertRedirect(route('erp-order-layouts-order-list'));
+        Http::assertSent(fn ($request) => $request['dob'] === $expected && ($kind !== 'business' || ! isset($request['pin'])));
+        $saved = json_decode(DB::table('ex_orders')->value('card_info'), true)[0];
+        $this->assertSame($kind, $saved['card_identity_type']);
+        $this->assertSame($expected, \Illuminate\Support\Facades\Crypt::decryptString($saved['card_identity_encrypted']));
+        $this->assertArrayNotHasKey('card_identity', $saved);
+        $this->assertArrayNotHasKey('card_password', $saved);
+        $this->assertSame('900101', DB::table('ex_members')->value('resident_number'));
+        $label = match ($kind) {
+            'business' => '법인 ********90',
+            'personal' => '개인 ****03',
+            'member' => '회원 ****01',
+        };
+        $this->view('pages.erp.order.register', [
+            'card_info' => [(object) $saved], 'card_compnay' => [], 'item_array' => [], 'center_array' => [],
+        ])->assertSee($label)->assertDontSee($saved['card_identity_encrypted'])->assertDontSee($expected);
+
+        $order['order_seq'] = 1;
+        $order['existing_card'] = ['0'];
+        $order['card_identity'] = ['999999'];
+        $this->post(route('erp-order.save'), $order)->assertRedirect();
+        Http::assertSentCount(1);
+        $this->assertSame($saved, json_decode(DB::table('ex_orders')->value('card_info'), true)[0]);
+    }
+
+    public function test_invalid_second_identity_stops_before_any_charge(): void
+    {
+        $order = $this->erpOrder();
+        $order['card_company'][] = 'Card';
+        $order['card_identity_type'] = ['member', 'business'];
+        $order['card_identity'] = ['', '123456'];
+        Http::fake();
+        $this->post(route('erp-order.save'), $order)->assertSee('사업자등록번호');
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('ex_orders', 0);
+    }
+
+    public function test_decline_displays_actionable_reason_without_echoing_pg_data(): void
+    {
+        $order = $this->erpOrder();
+        Http::fake(fn () => Http::response(['resultCd' => '2044', 'resultMsg' => '승인실패', 'description' => '주민번호 / 사업자번호 오류 900101 <script>']));
+        $this->post(route('erp-order.save'), $order)->assertSee('2044')->assertSee('생년월일')->assertSee('사업자등록번호')->assertDontSee('900101');
+        $this->assertDatabaseCount('ex_orders', 0);
     }
 
     public function test_erp_warns_about_prior_approval_on_partial_failure(): void

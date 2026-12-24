@@ -107,7 +107,9 @@ final class OnPlatPayment
             }
             $row->update($fields + ['status' => 'declined']);
 
-            return ['error' => "카드 승인이 거절되었습니다. 오류 코드 $code"];
+            $reason = $this->declineReason($code, $result);
+
+            return ['error' => "카드 승인 실패 ($code) · $reason"];
         }
 
         if (($result['trackId'] ?? null) !== $track || ($result['trxType'] ?? null) !== 'authorize'
@@ -130,6 +132,33 @@ final class OnPlatPayment
             'card_approval_number' => $result['authCd'], 'card_approval_name' => $data['name'],
             'card_approval_date' => substr($result['trxDate'], 0, 8),
         ];
+    }
+
+    private function declineReason(string $code, array $result): string
+    {
+        // Never echo raw issuer text, which may contain the submitted identifiers.
+        $detail = '';
+        foreach (['description', 'resultMsg'] as $key) {
+            if (is_string($result[$key] ?? null)) {
+                $detail .= $result[$key].' ';
+            }
+        }
+
+        return match (true) {
+            $code === '2044', (bool) preg_match('/주민번호|주민등록번호|생년월일|사업자번호|사업자등록번호/u', $detail) => '카드사에서 인증 정보를 확인하지 못했습니다. 카드 명의자의 생년월일 6자리 또는 법인 사업자등록번호 10자리를 확인해 주세요.',
+            $code === 'P001' => '결제 요청 항목의 형식을 확인해 주세요.',
+            $code === 'P002', $code === 'P003' => '결제 서비스 설정을 관리자에게 확인해 주세요.',
+            $code === 'P004' => '가맹점의 결제 가능 금액과 승인 제한을 확인해 주세요.',
+            $code === 'P007' => '승인 제한 정책에 해당합니다. 결제 가능 여부를 확인해 주세요.',
+            $code === 'P009' => '등록되지 않았거나 사용할 수 없는 카드입니다.',
+            (bool) preg_match('/비밀번호|비밀 번호/u', $detail) => '카드 비밀번호 오류입니다. 반복 입력 전에 카드사에 확인해 주세요.',
+            (bool) preg_match('/유효기간|유효 기간/u', $detail) => '카드 유효기간을 확인해 주세요.',
+            (bool) preg_match('/한도\s*초과/u', $detail) => '결제 한도를 초과했습니다.',
+            (bool) preg_match('/잔액\s*부족/u', $detail) => '결제 잔액이 부족합니다.',
+            (bool) preg_match('/할부/u', $detail) => '카드의 할부 가능 여부와 개월 수를 확인해 주세요.',
+            (bool) preg_match('/카드번호|카드 번호/u', $detail) => '카드번호를 확인해 주세요.',
+            default => '카드 승인이 거절되었습니다. 표시된 오류 코드로 카드사 또는 결제사에 문의해 주세요.',
+        };
     }
 
     private function post(#[\SensitiveParameter] string $secret, string $action, #[\SensitiveParameter] array $payload): array

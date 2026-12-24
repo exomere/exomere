@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Exports\OrdersExport;
 use App\Exports\OrderDetailExport;
 use App\Services\OnPlatPayment;
+use App\Services\OrderCardIdentity;
 use App\Models\ExOrder;
 use App\Models\ExItem;
 use Illuminate\Http\Request;
@@ -200,7 +201,6 @@ class ErpOrderController extends Exomere
     $exMember = ExMember::find($request->member_seq);
     $exCenter = ExCenter::find($request->center_seq);
 
-    $resident_number = substr(str_replace('-', '', $exMember->resident_number ?? null), 0, 6);
     $user_phone = $request->filled('delivery_phone')
       ? $request->input('delivery_phone')
       : ($exMember->phone ?? '');
@@ -232,6 +232,23 @@ class ErpOrderController extends Exomere
     $cardProductName = $request->pd_name[0] . "외 " . (count($request->pd_name) - 1);
 
     if (isset($request->card_company)) {
+      $identities = [];
+      foreach ($request->card_company as $i => $company) {
+        if (($request->existing_card[$i] ?? '') !== '') {
+          continue;
+        }
+        $type = $request->input("card_identity_type.$i", 'member');
+        $input = $request->input("card_identity.$i") ?? '';
+        try {
+          if (!is_string($type) || !is_string($input)) {
+            throw new \InvalidArgumentException('카드 인증 정보를 확인해 주세요.');
+          }
+          $identities[$i] = new OrderCardIdentity($type, $input, $exMember->resident_number ?? '');
+        } catch (\InvalidArgumentException $e) {
+          return view('pages.erp.order.order_fail', ['msg' => ($i + 1).'번째 카드 · '.$e->getMessage()]);
+        }
+      }
+
       for ($i = 0; $i < count($request->card_company); $i++) {
         if (($request->existing_card[$i] ?? '') !== '') {
           $existing = ExOrder::where('member_seq', $exMember->id)->findOrFail($order_seq);
@@ -252,15 +269,15 @@ class ErpOrderController extends Exomere
           'installment' => $request->card_month_plan[$i] ?? '0',
           'expiry' => $request->card_year_month[$i] ?? '',
           'pin' => $request->card_password[$i] ?? '',
-          'dob' => $resident_number,
+          'dob' => $identities[$i]->number,
           'company' => $request->card_company[$i],
         ]);
         if (isset($card['error'])) {
           $warning = $tracks ? '앞선 카드가 이미 승인되었습니다. 재결제 전 승인 내역을 확인하세요. '.implode(', ', $tracks).' ' : '';
-          return view('pages.erp.order.order_fail', ['msg' => $warning.$card['error']]);
+          return view('pages.erp.order.order_fail', ['msg' => $warning.($i + 1).'번째 카드 · '.$card['error']]);
         }
         $tracks[] = $card['track_id'];
-        $card_info[] = $card;
+        $card_info[] = $card + $identities[$i]->forStorage();
       }
     }
 
