@@ -255,7 +255,7 @@
                         <label class="col-sm-1 col-form-label" for="payment_card_2"> {{__('erp.card_number')}} </label>
                         <div class="col-sm-2">
                           <input type="text" class="form-control" id="payment_card_2" inputmode="numeric" autocomplete="off" aria-describedby="card_number_hint"/>
-                          <div class="form-text" id="card_number_hint">끝 4자리만 저장됩니다.</div>
+                          <div class="form-text" id="card_number_hint">전체 번호는 암호화해 저장하며 화면에는 끝 4자리만 표시합니다.</div>
                         </div>
                         <label class="col-sm-1 col-form-label" for="payment_card_3"> {{__('erp.owner_name')}} </label>
                         <div class="col-sm-2">
@@ -366,7 +366,7 @@
                                   <input type='text' class='form-control' readonly name='card_name[]' value='{{$card->card_name ?? ""}}'>
                                   </td>
                                   <td>
-                                    <input type="hidden" name="card_last_four[]" value="">
+                                    <input type="hidden" name="card_number[]" value="">
                                     {{ !empty($card->card_number) ? '****-****-****-'.substr($card->card_number, -4) : '' }}
                                   </td>
                                   <td><input type='text' class='form-control card_payment_price' readonly name='card_payment_price[]' value='{{$card->card_payment_price ?? null}}'></td>
@@ -544,7 +544,7 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://code.jquery.com/ui/1.14.0/jquery-ui.js"></script>
 <script src="https://spi.maps.daum.net/imap/map_js_init/postcode.v2.js"></script>
-<script src="/assets/js/admin/order-register.js?v=receipt-2"></script>
+<script src="/assets/js/admin/order-register.js?v=receipt-3"></script>
 
 <script>
 $(document).ready(function() {

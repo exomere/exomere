@@ -291,7 +291,7 @@ var orderReg = {
         hidden(company, "card_company", $("#payment_card_1").val());
         company.append(document.createTextNode($("#payment_card_1 option:selected").text()));
         const cardCell = cell().text(lastFour ? "****-****-****-" + lastFour : "");
-        hidden(cardCell, "card_last_four", lastFour);
+        hidden(cardCell, "card_number", number);
         display("card_payment_price", orderReg.addComma(amount.replace(/,/g, "")), "card_payment_price");
         display("card_month_plan", $("#payment_card_5").val());
         display("card_approval_number", $("#payment_card_8").val());

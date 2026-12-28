@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\OnPlatPayment;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -256,6 +257,36 @@ class OnPlatPaymentTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_erp_preserves_full_card_numbers_encrypted_across_edits(): void
+    {
+        Http::fake();
+        $order = $this->erpOrder();
+        unset($order['card_last_four']);
+        $order['card_company'] = ['04', '06'];
+        $order['card_payment_price'] = ['3,000', '1,500'];
+        $order['card_number'] = [self::CARD['number'], '5555 5555 5555 4444'];
+        $this->post(route('erp-order.save'), $order)->assertRedirect();
+        $json = DB::table('ex_orders')->value('card_info');
+        $cards = json_decode($json, true);
+        foreach (['4111111111111111', '5555555555554444'] as $i => $number) {
+            $this->assertStringNotContainsString($number, $json);
+            $this->assertStringNotContainsString($order['card_number'][$i], $json);
+            $this->assertSame($number, Crypt::decryptString($cards[$i]['card_number_encrypted']));
+            $this->assertSame('****-****-****-'.substr($number, -4), $cards[$i]['card_number']);
+        }
+        $this->view('pages.erp.order.register', [
+            'card_info' => array_map(fn ($card) => (object) $card, $cards),
+            'card_compnay' => [], 'item_array' => [], 'center_array' => [],
+        ])->assertDontSee('4111111111111111')->assertDontSee($cards[0]['card_number_encrypted']);
+
+        $order['order_seq'] = 1;
+        $order['existing_card'] = ['0', '1'];
+        $order['card_number'] = [null, null];
+        $this->post(route('erp-order.save'), $order)->assertRedirect();
+        $this->assertSame($cards, json_decode(DB::table('ex_orders')->value('card_info'), true));
+        Http::assertNothingSent();
+    }
+
     public function test_erp_ignores_legacy_payment_credentials(): void
     {
         Http::fake();
@@ -268,7 +299,7 @@ class OnPlatPaymentTest extends TestCase
         ];
         $this->post(route('erp-order.save'), $order)->assertRedirect();
         $card = json_decode(DB::table('ex_orders')->value('card_info'), true)[0];
-        $this->assertSame('', $card['card_number']);
+        $this->assertSame('****-****-****-1111', $card['card_number']);
         foreach (['track_id', 'card_password', 'card_year_month', 'card_identity', 'card_identity_encrypted'] as $key) {
             $this->assertArrayNotHasKey($key, $card);
         }

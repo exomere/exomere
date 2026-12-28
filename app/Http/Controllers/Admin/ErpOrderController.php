@@ -7,6 +7,7 @@ use App\Exports\OrderDetailExport;
 use App\Models\ExOrder;
 use App\Models\ExItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use App\Http\Controllers\Exomere;
 use App\Models\ExCardPayment;
 use App\Models\ExCenter;
@@ -245,6 +246,10 @@ class ErpOrderController extends Exomere
         continue;
       }
 
+      $number = $request->input("card_number.$i", $request->input("card_last_four.$i"));
+      if (is_string($number)) {
+        $number = preg_replace('/[\s-]/', '', $number);
+      }
       $entry = [
         'card_company' => $company,
         'card_payment_price' => $request->input("card_payment_price.$i"),
@@ -252,7 +257,7 @@ class ErpOrderController extends Exomere
         'card_approval_number' => $request->input("card_approval_number.$i"),
         'card_approval_name' => $request->input("card_approval_name.$i"),
         'card_approval_date' => $request->input("card_approval_date.$i"),
-        'card_last_four' => $request->input("card_last_four.$i"),
+        'card_number' => $number,
       ];
       $validator = validator($entry, [
         'card_company' => ['required', 'string', 'in:'.implode(',', array_keys(self::_PAYMENT_CARD_COMPANY))],
@@ -261,14 +266,20 @@ class ErpOrderController extends Exomere
         'card_approval_number' => ['nullable', 'string', 'max:30'],
         'card_approval_name' => ['nullable', 'string', 'max:50'],
         'card_approval_date' => ['nullable', 'date_format:Y-m-d'],
-        'card_last_four' => ['nullable', 'regex:/^\d{4}$/D'],
+        'card_number' => ['nullable', 'string', 'regex:/^\d{4,19}$/D'],
       ]);
       if ($validator->fails()) {
         return view('pages.erp.order.order_fail', ['msg' => ($i + 1).'번째 카드 입력 정보를 확인해 주세요.']);
       }
       $entry['card_name'] = self::_PAYMENT_CARD_COMPANY[$company];
-      $entry['card_number'] = $entry['card_last_four'] === null ? '' : '****-****-****-'.$entry['card_last_four'];
-      unset($entry['card_last_four']);
+      // Existing views and receipts read only the masked display value.
+      $entry['card_number'] = '';
+      if ($number !== null && $number !== '') {
+        $entry['card_number'] = '****-****-****-'.substr($number, -4);
+        if (strlen($number) > 4) {
+          $entry['card_number_encrypted'] = Crypt::encryptString($number);
+        }
+      }
       $entry['card_payment_price'] = (int) str_replace(',', '', $entry['card_payment_price']);
       $entry['card_month_plan'] = (int) $entry['card_month_plan'];
       $entry['card_approval_date'] = str_replace('-', '', $entry['card_approval_date'] ?? '');
