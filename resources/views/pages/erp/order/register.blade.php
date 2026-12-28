@@ -241,7 +241,6 @@
                   <div class="tab-content" data-select2-id="35">
                     <!-- Personal Info -->
                     <div class="tab-pane fade active show" id="form-tabs-personal" role="tabpanel" data-select2-id="form-tabs-personal">
-                      <p class="text-muted">이미 결제된 카드 내역을 기록합니다. 주문을 저장해도 실제 결제는 진행되지 않습니다.</p>
                       <div class="row mb-3">
                         <label class="col-sm-1 col-form-label" for="payment_card_1"> {{__('erp.card_company')}} </label>
                         <div class="col-sm-2">
