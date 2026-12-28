@@ -19,3 +19,6 @@ yarn-error.log
 /tests/Feature/OrderTest.php
 /schema.sql
 .DS_Store
+
+/outputs/
+/Onplat-cost.pdf

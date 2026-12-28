@@ -9,7 +9,6 @@
   <!-- Basic Layout -->
   <form method='post' id="order_form" action="{{route('erp-order.save')}}" enctype="multipart/form-data">
     @csrf
-    <input type="hidden" name="payment_token" value="{{ bin2hex(random_bytes(16)) }}">
     <input type='hidden' name='order_seq' value='{{ $order_seq ?? null }}'> 
     <input type='hidden' id='order_date2' value='{{ $order_date ?? date("Y-m-d") }}'> 
     
@@ -242,6 +241,7 @@
                   <div class="tab-content" data-select2-id="35">
                     <!-- Personal Info -->
                     <div class="tab-pane fade active show" id="form-tabs-personal" role="tabpanel" data-select2-id="form-tabs-personal">
+                      <p class="text-muted">이미 결제된 카드 내역을 기록합니다. 주문을 저장해도 실제 결제는 진행되지 않습니다.</p>
                       <div class="row mb-3">
                         <label class="col-sm-1 col-form-label" for="payment_card_1"> {{__('erp.card_company')}} </label>
                         <div class="col-sm-2">
@@ -252,70 +252,20 @@
                             @endforeach
                           </select>
                         </div>
-                        <label class="col-sm-1 col-form-label" for="payment_card_2"> {{__('erp.card_number')}} </label>
-                        <div class="col-sm-5">
-                          <input type="text" class="form-control" id="payment_card_2" maxlength="20"/>
+                        <label class="col-sm-1 col-form-label" for="payment_card_2"> 카드 끝 4자리 </label>
+                        <div class="col-sm-2">
+                          <input type="text" class="form-control" id="payment_card_2" inputmode="numeric" maxlength="4"/>
                         </div>
-                      </div>
-                      <div class="row mb-3">
                         <label class="col-sm-1 col-form-label" for="payment_card_3"> {{__('erp.owner_name')}} </label>
                         <div class="col-sm-2">
                           <input type="text" class="form-control" id="payment_card_3"/>
                         </div>
-                        <label class="col-sm-1 col-form-label" for="payment_card_4"> {{__('erp.password')}} </label>
-                        <div class="col-sm-2">
-                          <input type="password" class="form-control" id="payment_card_4" maxlength="2"/>
-                        </div>
-                      </div>
-                      <div class="row mb-3">
-                        <label class="col-sm-1 col-form-label" for="payment_identity_type">카드 인증</label>
-                        <div class="col-sm-4">
-                          <select class="form-select" id="payment_identity_type">
-                            <option value="member">개인 · 회원 생년월일 사용</option>
-                            <option value="personal">개인 · 생년월일 직접 입력</option>
-                            <option value="business">법인 · 사업자등록번호 직접 입력</option>
-                          </select>
-                        </div>
-                        <div class="col-sm-4" id="payment_identity_group" hidden>
-                          <label for="payment_identity" class="visually-hidden">카드 명의자 생년월일 또는 사업자등록번호</label>
-                          <input class="form-control" type="text" inputmode="numeric" autocomplete="off"
-                                 id="payment_identity" maxlength="6" placeholder="생년월일 6자리 (YYMMDD)" disabled>
-                        </div>
-                        <div class="offset-sm-1 col-sm-10 form-text">
-                          카드 명의자가 회원과 다르면 직접 입력하세요. 승인 후 주문에 암호화해 저장하며 회원정보는 변경되지 않습니다.
-                        </div>
-                      </div>
-                      <div class="row mb-3">
                         <label class="col-sm-1 col-form-label" for="payment_card_5"> {{__('erp.installment_month')}} </label>
                         <div class="col-sm-2">
                           <select class="form-select"  id="payment_card_5">
                             <option value="0">일시불</option>
                             @for ($i = 2; $i < 13; $i++)
                                 <option value="{{$i}}">{{$i}}{{__('erp.month')}}</option>
-                            @endfor
-                          </select>
-                        </div>
-                        <label class="col-sm-1 col-form-label" for="payment_card_6"> {{__('erp.validity_period')}} </label>
-                        <div class="col-sm-1">
-                          <select class="form-select"  id="payment_card_6">
-                             @php
-                              $month_val = "0";
-                             @endphp
-                            @for ($i = date("y"); $i < (date("y")+15); $i++)
-                
-                                <option value="{{$i}}">{{$i}}{{__('erp.year')}}</option>
-                            @endfor
-                          </select>
-                        </div>
-                        <div class="col-sm-1">
-                          <select class="form-select"  id="payment_card_7">
-                            @for ($i = 1; $i < 13; $i++)
-                              @if($i < 10)
-                                @php $month_val = "0".$i @endphp
-                              @else
-                                @php $month_val = $i @endphp
-                              @endif
-                              <option value="{{$month_val}}">{{$i}}{{__('erp.month')}}</option>
                             @endfor
                           </select>
                         </div>
@@ -329,8 +279,6 @@
                         <div class="col-sm-2">
                           <input type="text" class="form-control"  id='payment_card_9' readonly/>
                         </div>
-                      </div>
-                      <div class="row mb-3">
                         <label class="col-sm-1 col-form-label" for="payment_card_10"> {{__('erp.payment_amount')}} </label>
                         <div class="col-sm-2">
                           <input type="text" class="form-control"  id='payment_card_10'/>
@@ -399,11 +347,9 @@
                           <th>{{__('erp.card_number')}}</th>
                           <th>{{__('erp.payment_amount')}}</th>
                           <th>{{__('erp.installment_month')}}</th>
-                          <th>{{__('erp.expiration_date')}}</th>
                           <th>{{__('erp.approval_number')}}</th>
                           <th>{{__('erp.owner_name')}}</th>
                           <th>{{__('erp.approval_date')}}</th>
-                          <th>카드 인증</th>
                           <th>{{__('erp.management')}}</th>
                         </tr>
                       </thead>
@@ -415,29 +361,25 @@
                               <tr class='cardInfoTr cardInfo_row_{{$card_cnt}}'>
                                   <td>
                                   <input type='hidden' class='form-control' readonly name='existing_card[]' value='{{ $loop->index }}'>
-                                  <input type='hidden' name='card_company[]' value='{{$card->card_company}}'>
-                                  <input type='text' class='form-control' readonly name='card_name[]' value='{{$card->card_name}}'>
+                                  <input type='hidden' name='card_company[]' value='{{$card->card_company ?? ""}}'>
+                                  <input type='text' class='form-control' readonly name='card_name[]' value='{{$card->card_name ?? ""}}'>
                                   </td>
-                                  <td><input type='text' class='form-control' readonly name='card_number[]' value='****-****-****-{{ substr($card->card_number ?? '', -4) }}'></td>
+                                  <td>
+                                    <input type="hidden" name="card_last_four[]" value="">
+                                    {{ !empty($card->card_number) ? '****-****-****-'.substr($card->card_number, -4) : '' }}
+                                  </td>
                                   <td><input type='text' class='form-control card_payment_price' readonly name='card_payment_price[]' value='{{$card->card_payment_price ?? null}}'></td>
                                   <td><input type='text' class='form-control' readonly name='card_month_plan[]' value='{{$card->card_month_plan ?? null}}'></td>
-                                  <td><input type='text' class='form-control' readonly name='card_year_month[]' value=''></td>
                                   <td><input type='text' class='form-control' readonly name='card_approval_number[]' value='{{$card->card_approval_number ?? null}}'></td>
-                                  <td><input type='text' class='form-control' readonly name='card_approval_name[]' value='{{$card->card_approval_name ?? $order_data->card_payment}}'></td>
+                                  <td><input type='text' class='form-control' readonly name='card_approval_name[]' value='{{$card->card_approval_name ?? ''}}'></td>
                                   <td><input type='text' class='form-control' readonly name='card_approval_date[]' value='{{$card->card_approval_date ?? null}}'></td>
-                                  <td>
-                                    {{ \App\Services\OrderCardIdentity::display($card) }}
-                                    <input type="hidden" name="card_identity_type[]" value="">
-                                    <input type="hidden" name="card_identity[]" value="">
-                                    <input type="hidden" name="card_password[]" value="">
-                                  </td>
                                   <td><button type='button' class='btn btn-outline-danger infoRowDel' data-type='card' data-idx='{{$card_cnt ?? null}}' >{{__('erp.remove')}}</button></td>
                               </tr>
                               @php $card_cnt++; @endphp
                             @endforeach
                           @else
                             <tr>
-                              <td style='text-align:center; height:80px;' colspan="10">{{__('erp.no_card_payment_info')}}</td>
+                              <td style='text-align:center; height:80px;' colspan="8">{{__('erp.no_card_payment_info')}}</td>
                             </tr>
                           @endif
                       </tbody>
@@ -601,7 +543,7 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://code.jquery.com/ui/1.14.0/jquery-ui.js"></script>
 <script src="https://spi.maps.daum.net/imap/map_js_init/postcode.v2.js"></script>
-<script src="/assets/js/admin/order-register.js?v=card-identity-1"></script>
+<script src="/assets/js/admin/order-register.js?v=receipt-1"></script>
 
 <script>
 $(document).ready(function() {

@@ -261,29 +261,19 @@ var orderReg = {
           }).open();
     },
 
-    changeIdentityType: function () {
-        const type = $("#payment_identity_type").val();
-        const business = type === "business";
-        $("#payment_identity_group").prop("hidden", type === "member");
-        $("#payment_identity").val("").prop("disabled", type === "member")
-            .attr("maxlength", business ? 12 : 6)
-            .attr("placeholder", business ? "사업자등록번호 10자리" : "생년월일 6자리 (YYMMDD)");
-    },
-
     addCardPaymentInfo: function () {
-        const type = $("#payment_identity_type").val();
-        const identity = type === "member" ? "" : $("#payment_identity").val().replace(/[\s-]/g, "");
-        const business = type === "business";
-        if (type !== "member" && !(business ? /^\d{10}$/ : /^\d{6}$/).test(identity)) {
-            alert(business ? "사업자등록번호 10자리를 입력해 주세요." : "생년월일 6자리를 입력해 주세요.");
-            $("#payment_identity").focus();
+        const lastFour = $("#payment_card_2").val().trim();
+        const amount = $("#payment_card_10").val().trim();
+        if (!$("#payment_card_1").val()) {
+            alert("카드사를 선택해 주세요.");
             return;
         }
-
-        const pin = $("#payment_card_4").val();
-        if ((!business || pin) && !/^\d{2}$/.test(pin)) {
-            alert("카드 비밀번호 앞 두 자리를 확인해 주세요.");
-            $("#payment_card_4").focus();
+        if (lastFour && !/^\d{4}$/.test(lastFour)) {
+            alert("카드번호 끝 4자리를 확인해 주세요.");
+            return;
+        }
+        if (!/^(?:[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)$/.test(amount)) {
+            alert("카드 결제금액을 확인해 주세요.");
             return;
         }
 
@@ -299,25 +289,17 @@ var orderReg = {
         hidden(company, "existing_card", "");
         hidden(company, "card_company", $("#payment_card_1").val());
         company.append(document.createTextNode($("#payment_card_1 option:selected").text()));
-        hidden(company, "card_name", $("#payment_card_1 option:selected").text());
-        const number = $("#payment_card_2").val().replace(/[\s-]/g, "");
-        const cardCell = cell().text("****-****-****-" + number.slice(-4));
-        hidden(cardCell, "card_number", number);
-        display("card_payment_price", orderReg.addComma($("#payment_card_10").val()), "card_payment_price");
+        const cardCell = cell().text(lastFour ? "****-****-****-" + lastFour : "");
+        hidden(cardCell, "card_last_four", lastFour);
+        display("card_payment_price", orderReg.addComma(amount.replace(/,/g, "")), "card_payment_price");
         display("card_month_plan", $("#payment_card_5").val());
-        display("card_year_month", $("#payment_card_6").val() + $("#payment_card_7").val());
         display("card_approval_number", $("#payment_card_8").val());
         display("card_approval_name", $("#payment_card_3").val());
         display("card_approval_date", $("#payment_card_9").val());
-        const label = type === "member" ? "회원 생년월일" : (business ? "법인 " : "개인 ") + identity.slice(-2).padStart(identity.length, "*");
-        const auth = cell().text(label);
-        hidden(auth, "card_identity_type", type);
-        hidden(auth, "card_identity", identity);
-        hidden(auth, "card_password", pin);
         $("<button>", {type: "button", class: "btn btn-outline-danger infoRowDel", "data-type": "card", text: "삭제"}).appendTo(cell());
         $(".cardInfoBody").append(row);
-        $("#payment_card_2, #payment_card_3, #payment_card_4, #payment_card_8, #payment_card_10").val("");
-        $("#payment_identity_type").val("member").trigger("change");
+        $("#payment_card_2, #payment_card_3, #payment_card_8, #payment_card_9, #payment_card_10").val("");
+        $("#payment_card_5").val("0");
         orderReg.totalRecalculating();
     },
 
@@ -427,7 +409,6 @@ var orderReg = {
             orderReg.getPostCode($(this));
         });
 
-        $(document).on("change", "#payment_identity_type", orderReg.changeIdentityType);
         $(document).on("click", ".addCardPaymentInfo", function () {
             orderReg.addCardPaymentInfo();
         });
