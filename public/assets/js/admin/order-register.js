@@ -262,16 +262,17 @@ var orderReg = {
     },
 
     addCardPaymentInfo: function () {
-        const lastFour = $("#payment_card_2").val().trim();
+        const number = $("#payment_card_2").val().replace(/[\s-]/g, "");
         const amount = $("#payment_card_10").val().trim();
         if (!$("#payment_card_1").val()) {
             alert("카드사를 선택해 주세요.");
             return;
         }
-        if (lastFour && !/^\d{4}$/.test(lastFour)) {
-            alert("카드번호 끝 4자리를 확인해 주세요.");
+        if (number && !/^\d{4,19}$/.test(number)) {
+            alert("카드번호를 확인해 주세요.");
             return;
         }
+        const lastFour = number.slice(-4);
         if (!/^(?:[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)$/.test(amount)) {
             alert("카드 결제금액을 확인해 주세요.");
             return;

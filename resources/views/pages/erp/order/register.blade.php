@@ -252,9 +252,10 @@
                             @endforeach
                           </select>
                         </div>
-                        <label class="col-sm-1 col-form-label" for="payment_card_2"> 카드 끝 4자리 </label>
+                        <label class="col-sm-1 col-form-label" for="payment_card_2"> {{__('erp.card_number')}} </label>
                         <div class="col-sm-2">
-                          <input type="text" class="form-control" id="payment_card_2" inputmode="numeric" maxlength="4"/>
+                          <input type="text" class="form-control" id="payment_card_2" inputmode="numeric" autocomplete="off" aria-describedby="card_number_hint"/>
+                          <div class="form-text" id="card_number_hint">끝 4자리만 저장됩니다.</div>
                         </div>
                         <label class="col-sm-1 col-form-label" for="payment_card_3"> {{__('erp.owner_name')}} </label>
                         <div class="col-sm-2">
@@ -543,7 +544,7 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://code.jquery.com/ui/1.14.0/jquery-ui.js"></script>
 <script src="https://spi.maps.daum.net/imap/map_js_init/postcode.v2.js"></script>
-<script src="/assets/js/admin/order-register.js?v=receipt-1"></script>
+<script src="/assets/js/admin/order-register.js?v=receipt-2"></script>
 
 <script>
 $(document).ready(function() {
