@@ -257,6 +257,30 @@ class OnPlatPaymentTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_erp_keeps_masked_receipts_exactly_as_entered(): void
+    {
+        Http::fake();
+        $order = $this->erpOrder();
+        $order['card_company'] = ['04', '06'];
+        $order['card_payment_price'] = ['3,000', '1,500'];
+        $order['card_number'] = ['53421****12353', '0012-****-****-9876'];
+        $this->post(route('erp-order.save'), $order)->assertRedirect();
+        $cards = json_decode(DB::table('ex_orders')->value('card_info'), true);
+        $this->assertSame($order['card_number'], array_column($cards, 'card_number'));
+        $this->assertSame([], array_column($cards, 'card_number_encrypted'));
+        $this->view('pages.erp.order.register', [
+            'card_info' => array_map(fn ($card) => (object) $card, $cards),
+            'card_compnay' => [], 'item_array' => [], 'center_array' => [],
+        ])->assertSee('53421****12353')->assertSee('0012-****-****-9876')->assertDontSee('card_number_hint');
+
+        $order['order_seq'] = 1;
+        $order['existing_card'] = ['0', '1'];
+        $order['card_number'] = [null, null];
+        $this->post(route('erp-order.save'), $order)->assertRedirect();
+        $this->assertSame($cards, json_decode(DB::table('ex_orders')->value('card_info'), true));
+        Http::assertNothingSent();
+    }
+
     public function test_erp_preserves_full_card_numbers_encrypted_across_edits(): void
     {
         Http::fake();

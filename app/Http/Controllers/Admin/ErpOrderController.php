@@ -239,7 +239,7 @@ class ErpOrderController extends Exomere
         $saved = $existingCards[$index] ?? null;
         abort_unless(is_array($saved), 422);
         unset($existingCards[$index], $saved['card_password'], $saved['card_year_month']);
-        if (!empty($saved['card_number'])) {
+        if (!empty($saved['card_number']) && !str_contains($saved['card_number'], '*')) {
           $saved['card_number'] = '****-****-****-'.substr($saved['card_number'], -4);
         }
         $card_info[] = $saved;
@@ -247,6 +247,7 @@ class ErpOrderController extends Exomere
       }
 
       $number = $request->input("card_number.$i", $request->input("card_last_four.$i"));
+      $enteredNumber = $number;
       if (is_string($number)) {
         $number = preg_replace('/[\s-]/', '', $number);
       }
@@ -266,15 +267,17 @@ class ErpOrderController extends Exomere
         'card_approval_number' => ['nullable', 'string', 'max:30'],
         'card_approval_name' => ['nullable', 'string', 'max:50'],
         'card_approval_date' => ['nullable', 'date_format:Y-m-d'],
-        'card_number' => ['nullable', 'string', 'regex:/^\d{4,19}$/D'],
+        'card_number' => ['nullable', 'string', 'regex:/^[0-9*]{4,19}$/D'],
       ]);
       if ($validator->fails()) {
         return view('pages.erp.order.order_fail', ['msg' => ($i + 1).'번째 카드 입력 정보를 확인해 주세요.']);
       }
       $entry['card_name'] = self::_PAYMENT_CARD_COMPANY[$company];
-      // Existing views and receipts read only the masked display value.
-      $entry['card_number'] = '';
-      if ($number !== null && $number !== '') {
+      // Keep the receipt's own masking and separators when present.
+      $entry['card_number'] = $number ?? '';
+      if (str_contains($entry['card_number'], '*')) {
+        $entry['card_number'] = $enteredNumber;
+      } elseif ($entry['card_number'] !== '') {
         $entry['card_number'] = '****-****-****-'.substr($number, -4);
         if (strlen($number) > 4) {
           $entry['card_number_encrypted'] = Crypt::encryptString($number);

@@ -262,17 +262,18 @@ var orderReg = {
     },
 
     addCardPaymentInfo: function () {
-        const number = $("#payment_card_2").val().replace(/[\s-]/g, "");
+        const enteredNumber = $("#payment_card_2").val().trim();
+        const number = enteredNumber.replace(/[\s-]/g, "");
         const amount = $("#payment_card_10").val().trim();
         if (!$("#payment_card_1").val()) {
             alert("카드사를 선택해 주세요.");
             return;
         }
-        if (number && !/^\d{4,19}$/.test(number)) {
+        if (number && !/^[0-9*]{4,19}$/.test(number)) {
             alert("카드번호를 확인해 주세요.");
             return;
         }
-        const lastFour = number.slice(-4);
+        const masked = number.includes("*");
         if (!/^(?:[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)$/.test(amount)) {
             alert("카드 결제금액을 확인해 주세요.");
             return;
@@ -290,8 +291,8 @@ var orderReg = {
         hidden(company, "existing_card", "");
         hidden(company, "card_company", $("#payment_card_1").val());
         company.append(document.createTextNode($("#payment_card_1 option:selected").text()));
-        const cardCell = cell().text(lastFour ? "****-****-****-" + lastFour : "");
-        hidden(cardCell, "card_number", number);
+        const cardCell = cell().text(masked ? enteredNumber : (number ? "****-****-****-" + number.slice(-4) : ""));
+        hidden(cardCell, "card_number", masked ? enteredNumber : number);
         display("card_payment_price", orderReg.addComma(amount.replace(/,/g, "")), "card_payment_price");
         display("card_month_plan", $("#payment_card_5").val());
         display("card_approval_number", $("#payment_card_8").val());
